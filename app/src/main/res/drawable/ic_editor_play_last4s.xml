@@ -1,0 +1,14 @@
+<!-- DS2 §3.8 «Последние 4 с»: same bar + triangle as ic_editor_play_from_start
+     with the bar on the right; the triangle still points right (playback). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M4,5 L14,12 L4,19 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M17.5,4 h2.5 v16 h-2.5 z" />
+</vector>

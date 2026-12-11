@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup: DB + DataStore + photos are included; everything else (incl. cache) is
+     excluded. An include-whitelist sets the default to "exclude all not listed"
+     (Android data-extraction semantics), so no explicit <exclude cache/> is needed
+     — and one would trip the FullBackupContent lint because cache/ is not included. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="root" path="databases/" />
+        <include domain="root" path="files/datastore/" />
+        <include domain="root" path="files/photos/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="root" path="databases/" />
+        <include domain="root" path="files/datastore/" />
+        <include domain="root" path="files/photos/" />
+    </device-transfer>
+</data-extraction-rules>

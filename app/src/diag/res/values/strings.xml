@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UX4 §3.1: diagnostics section (debug + preview variants only). -->
+<resources>
+    <string name="settings_diag">Diagnostics</string>
+    <string name="settings_diag_share">Share log</string>
+    <string name="settings_diag_crash">Crash test (journal)</string>
+</resources>

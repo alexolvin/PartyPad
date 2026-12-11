@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gate G7: Correctness / Security / Accessibility warnings are promoted to errors.
+     The baseline (lint-baseline.xml) must stay empty. -->
+<lint>
+    <issue id="Correctness" severity="error" />
+    <issue id="Security" severity="error" />
+    <issue id="Accessibility" severity="error" />
+    <issue id="InvalidPackage" severity="ignore" />
+    <issue id="ObsoleteSdkInt" severity="ignore" />
+    <!-- Deliberate: targetSdk = 36 per spec §1 (Play target-SDK requirement for new apps);
+         T-P0-6 checks targetSdk/minSdk = 36/29, so we do not bump to 37 here. -->
+    <issue id="OldTargetApi" severity="ignore" />
+    <!-- Deliberate: Compose BOM pinned to 2026.09.00 (foundation 1.12.1) because the newer
+         2026.11.01 (foundation 1.13.0) needs compileSdk 37.1, which AGP 9.5.3 does not select
+         for an integer compileSdk. See VERSIONS.md. -->
+    <issue id="GradleDependency" severity="ignore" />
+    <!-- Deliberate: Gradle wrapper pinned to 9.9.3 (VERSIONS.md); the detector flags the
+         newer 9.9.4 patch as "available". Wrapper bumps are out of scope for feature
+         packages and would churn the whole build mid-package. -->
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <!-- Media3 marks its player API surface @UnstableApi; the whole app builds on it (ExoPlayer,
+         DefaultMediaSourceFactory, RenderersFactory). Project-wide opt-in is the documented
+         Media3 pattern instead of annotating every call site. -->
+    <issue id="UnsafeOptInUsageError">
+        <option name="opt-in" value="androidx.media3.common.util.UnstableApi" />
+    </issue>
+    <!-- EditorActivity is a ComponentActivity, not a FragmentActivity: registerForActivityResult
+         there is self-contained in androidx.activity and does not depend on androidx.fragment, so
+         the "upgrade Fragment to 1.3.0" check is a false positive for it. -->
+    <issue id="InvalidFragmentVersionForActivityResult" severity="ignore" />
+</lint>

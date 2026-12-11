@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fallback backup rules for API 29–30 (dataExtractionRules covers 31+).
+     Include-whitelist: DB + DataStore + photos are backed up; everything else
+     (incl. cache) is excluded by default — no redundant <exclude cache/> (FullBackupContent). -->
+<full-backup-content>
+    <include domain="root" path="databases/" />
+    <include domain="root" path="files/datastore/" />
+    <include domain="root" path="files/photos/" />
+</full-backup-content>

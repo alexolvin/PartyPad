@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider exposes the camera temp directory (D2, 4.5) and the
+     diagnostics journal dump (UX4 §3.1, debug + preview only). -->
+<paths>
+    <cache-path name="camera" path="camera/" />
+    <cache-path name="diag" path="diag/" />
+</paths>

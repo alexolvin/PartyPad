@@ -1,0 +1,106 @@
+package io.github.alexolvin.partypad.data
+
+import androidx.room.withTransaction
+import io.github.alexolvin.partypad.domain.GridSpec
+import io.github.alexolvin.partypad.domain.PhotoTransform
+import io.github.alexolvin.partypad.domain.Tile
+import io.github.alexolvin.partypad.domain.TileColor
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+/**
+ * Repository over the `tiles` table (3.7). The store always holds
+ * [io.github.alexolvin.partypad.config.Tunables.totalTiles] tiles ordered by
+ * position; a [GridSpec] shows the first `L*S` of them (3.1). Changing the grid
+ * size only changes that window — the stored rows are untouched (T-P1-2).
+ */
+class TileRepository(private val db: AppDatabase) {
+
+    private val dao: TilesDao
+        get() = db.tiles()
+
+    /** All 28 tiles, ordered by position. */
+    suspend fun loadAll(): List<Tile> = dao.getAllOrdered().map { it.toDomain() }
+
+    /** Reactive version of [loadAll]: re-emits on any tiles-table change. */
+    fun observeAll(): Flow<List<Tile>> = dao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    suspend fun count(): Int = dao.count()
+
+    suspend fun save(tile: Tile) {
+        dao.upsert(tile.toEntity())
+    }
+
+    suspend fun upsertAll(tiles: List<Tile>) {
+        tiles.forEach { dao.upsert(it.toEntity()) }
+    }
+
+    // --- DS3 §1.1: partial updates ------------------------------------------
+    // Each method writes only its own columns of the row, so an editor save of
+    // one field group can never overwrite the other fields (name, photo,
+    // colour, track) with values from a stale or default draft.
+
+    suspend fun updateName(id: String, name: String) =
+        dao.updateName(id, name, System.currentTimeMillis())
+
+    suspend fun updateColor(id: String, color: TileColor) =
+        dao.updateColor(id, color.key, System.currentTimeMillis())
+
+    suspend fun updatePhoto(id: String, photoPath: String?, transform: PhotoTransform) =
+        dao.updatePhoto(
+            id,
+            photoPath,
+            transform.scale,
+            transform.offsetX,
+            transform.offsetY,
+            System.currentTimeMillis(),
+        )
+
+    suspend fun updateBounds(id: String, startMs: Long?, endMs: Long?) =
+        dao.updateBounds(id, startMs, endMs, System.currentTimeMillis())
+
+    suspend fun updateAudio(
+        id: String,
+        uri: String?,
+        displayName: String?,
+        durationMs: Long?,
+        startMs: Long?,
+        endMs: Long?,
+    ) = dao.updateAudio(
+        id,
+        uri,
+        displayName,
+        durationMs,
+        startMs,
+        endMs,
+        System.currentTimeMillis(),
+    )
+
+    suspend fun updateParams(id: String, fadeInMs: Int, fadeOutMs: Int, gainDbX10: Int) =
+        dao.updateParams(id, fadeInMs, fadeOutMs, gainDbX10, System.currentTimeMillis())
+
+    /**
+     * Atomically replace every tile row in a single transaction (3.3.4 position
+     * move: the whole reordered list is written at once, T-P1-1 / T-P3-9).
+     */
+    suspend fun replaceAll(tiles: List<Tile>) {
+        db.withTransaction {
+            tiles.forEach { dao.upsert(it.toEntity()) }
+        }
+    }
+
+    /**
+     * Replace the WHOLE tile set (UX3 §2.3 import): every existing row is
+     * deleted and [tiles] written in a single transaction, so a rejected or
+     * failed import leaves the previous rows untouched.
+     */
+    suspend fun replaceWith(tiles: List<Tile>) {
+        db.withTransaction {
+            dao.deleteAll()
+            tiles.forEach { dao.upsert(it.toEntity()) }
+        }
+    }
+
+    /** The visible prefix for a [spec] (3.1: the store is position-ordered). */
+    suspend fun visible(spec: GridSpec): List<Tile> = loadAll().take(spec.N)
+}

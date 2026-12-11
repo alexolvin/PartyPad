@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DS3 §2.5: diag-section strings, all supported languages. -->
+<resources>
+    <string name="settings_diag">Tanılama</string>
+    <string name="settings_diag_share">Günlüğü paylaş</string>
+    <string name="settings_diag_crash">Çökme testi (günlük)</string>
+</resources>

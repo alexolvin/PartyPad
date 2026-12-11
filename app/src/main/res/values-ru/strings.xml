@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PartyPad</string>
+    <string name="grid_placeholder">Каркас P0</string>
+    <string name="no_photo">Нет фото</string>
+    <string name="settings_title">Настройки</string>
+
+    <!-- Settings (3.4): grid size, tips, legal -->
+    <string name="settings_back">Назад</string>
+    <string name="settings_grid_long">Длинная сторона</string>
+    <string name="settings_grid_short">Короткая сторона</string>
+    <string name="settings_step_minus">−</string>
+    <string name="settings_step_plus">+</string>
+    <!-- REL1 §1: подтверждение уменьшения сетки — счётчик плиток через plurals (ru: one/few/many/other). -->
+    <plurals name="settings_grid_shrink_warning">
+        <item quantity="one">При уменьшении сетки будет удалена %1$d плитка с данными: %2$s. Продолжить?</item>
+        <item quantity="few">При уменьшении сетки будут удалены %1$d плитки с данными: %2$s. Продолжить?</item>
+        <item quantity="many">При уменьшении сетки будет удалено %1$d плиток с данными: %2$s. Продолжить?</item>
+        <item quantity="other">При уменьшении сетки будет удалено %1$d плиток с данными: %2$s. Продолжить?</item>
+    </plurals>
+    <string name="settings_grid_shrink_tile_number">№%1$d</string>
+    <string name="settings_grid_shrink_save_copy">Сохранить копию</string>
+    <string name="settings_grid_shrink_delete">Удалить и уменьшить</string>
+    <string name="settings_theme">Тема</string>
+    <string name="settings_theme_system">Системная</string>
+    <string name="settings_theme_light">Светлая</string>
+    <string name="settings_theme_dark">Тёмная</string>
+    <string name="settings_tips">Поддержать разработчика</string>
+    <string name="settings_tips_unavailable">Покупки сейчас недоступны</string>
+    <string name="settings_tips_thanks">Спасибо за поддержку!</string>
+    <string name="settings_tips_item_problem">Этот вариант уже куплен или недоступен</string>
+    <string name="settings_tips_error">Не удалось купить, попробуйте ещё раз</string>
+    <string name="settings_tip_row">%1$s — %2$s</string>
+    <string name="settings_tip_small">Небольшой чай</string>
+    <string name="settings_tip_medium">Средний чай</string>
+    <string name="settings_tip_large">Большой чай</string>
+    <string name="settings_tip_no_price">—</string>
+    <string name="settings_privacy">Политика конфиденциальности</string>
+    <string name="settings_licenses">Лицензии открытого ПО</string>
+    <string name="settings_licenses_loading">Загрузка…</string>
+    <string name="settings_version">Версия</string>
+
+    <!-- Резервная копия .ppad (UX3 §2): раздел «Резервная копия» -->
+    <string name="settings_backup">Резервная копия</string>
+    <string name="settings_backup_export">Экспортировать</string>
+    <string name="settings_backup_import">Импортировать</string>
+    <string name="settings_backup_exporting">Экспорт… %1$d/%2$d</string>
+    <string name="settings_backup_importing">Импорт…</string>
+    <!-- UX4 §4.1: счётчики через plurals (ru: one/few/many/other). -->
+    <plurals name="settings_backup_export_result">
+        <item quantity="one">Экспортировано %1$d плитка, без трека: %2$d</item>
+        <item quantity="few">Экспортировано %1$d плитки, без трека: %2$d</item>
+        <item quantity="many">Экспортировано %1$d плиток, без трека: %2$d</item>
+        <item quantity="other">Экспортировано %1$d плиток, без трека: %2$d</item>
+    </plurals>
+    <plurals name="settings_backup_import_result">
+        <item quantity="one">Импортировано %1$d плитка</item>
+        <item quantity="few">Импортировано %1$d плитки</item>
+        <item quantity="many">Импортировано %1$d плиток</item>
+        <item quantity="other">Импортировано %1$d плиток</item>
+    </plurals>
+    <string name="settings_backup_confirm">Текущие плитки и настройки будут заменены</string>
+    <string name="settings_backup_confirm_replace">Заменить</string>
+    <string name="settings_backup_confirm_cancel">Отмена</string>
+    <string name="settings_backup_error_invalid">Файл не является резервной копией PartyPad</string>
+    <string name="settings_backup_error_newer">Файл создан более новой версией PartyPad</string>
+    <string name="settings_backup_error_too_large">Архив слишком большой</string>
+    <string name="settings_backup_error_io">Не удалось прочитать или записать файлы</string>
+
+    <!-- Tile badges (3.2) -->
+    <string name="no_track">нет трека</string>
+    <string name="unavailable">недоступен</string>
+    <!-- UX2 §2.5: причина, которую показываем перед редактором при недоступном треке -->
+    <string name="track_unavailable_toast">Трек недоступен — откройте редактор</string>
+    <!-- WP4 §3.4: диалог решения владельца при отказе SAF-чтения -->
+    <string name="access_denied_message">Нет доступа к файлу на карте памяти. Разрешите доступ к папке с музыкой — один раз.</string>
+    <string name="access_denied_message_internal">Нет доступа к файлу во внутренней памяти. Разрешите доступ к папке с музыкой — один раз.</string>
+    <string name="access_allow">Разрешить</string>
+    <string name="access_cancel">Отмена</string>
+    <string name="track_not_bound_toast">Трек не привязан: нет доступа</string>
+
+    <!-- Tile accessibility (T-P8-5): шаблон «Плитка N, <имя>, <состояние>» -->
+    <string name="tile_content_desc">Плитка %1$d, %2$s, %3$s</string>
+    <string name="tile_content_desc_no_name">Плитка %1$d, %2$s</string>
+    <string name="state_idle">не играет</string>
+    <string name="state_starting">запуск</string>
+    <string name="state_playing">играет</string>
+    <string name="state_fading">затухание</string>
+
+    <!-- Редактор (UX2 §3 + UX4 §2): превью плитки + шторка, цвета, миниатюра, аудио -->
+    <string name="editor_photo_edit">Изменить фото</string>
+    <string name="editor_name_placeholder">Имя</string>
+    <string name="editor_title">Настройки плитки</string>
+    <string name="editor_color_cd_blue">Голубой</string>
+    <string name="editor_color_cd_indigo">Индиго</string>
+    <string name="editor_color_cd_violet">Фиолетовый</string>
+    <string name="editor_color_cd_pink">Розовый</string>
+    <string name="editor_color_cd_red">Красный</string>
+    <string name="editor_color_cd_orange">Оранжевый</string>
+    <string name="editor_color_cd_teal">Бирюзовый</string>
+    <string name="editor_color_cd_green">Зелёный</string>
+    <string name="editor_color_cd_grey">Серый</string>
+    <string name="editor_sheet_camera">Камера</string>
+    <string name="editor_sheet_gallery">Галерея</string>
+    <string name="editor_photo_delete">Удалить фото</string>
+    <string name="editor_audio_pick">Выбрать трек</string>
+
+    <!-- Волновой редактор отрезка (U2 + UX2 §3.6): подписи кнопок границ -->
+    <string name="editor_waveform_start_minus">Начало −0.1 с</string>
+    <string name="editor_waveform_start_plus">Начало +0.1 с</string>
+    <string name="editor_waveform_end_minus">Конец −0.1 с</string>
+    <string name="editor_waveform_end_plus">Конец +0.1 с</string>
+    <!-- DS2 §3.7: подписи пар границ с временем под каждой парой -->
+    <string name="editor_waveform_group_start">Начало</string>
+    <string name="editor_waveform_group_end">Конец</string>
+    <string name="editor_waveform_unavailable">Волновая форма недоступна</string>
+    <string name="editor_waveform_handle_start">Ручка начала</string>
+    <string name="editor_waveform_handle_end">Ручка конца</string>
+    <string name="editor_waveform_playhead">Указатель</string>
+
+    <!-- Параметры плитки (UX3 §1.5): слайдеры под волной -->
+    <string name="editor_fade_in">Нарастание</string>
+    <string name="editor_fade_out">Затухание</string>
+    <string name="editor_volume">Громкость</string>
+    <string name="editor_fade_value">%1$.1f с</string>
+    <string name="editor_gain_value">%1$+.1f dB</string>
+    <string name="editor_gain_value_zero">0 dB</string>
+    <string name="main_title">Party Pad</string>
+    <string name="ad_stub">AdMob</string>
+    <string name="tile_stop_button">Остановить</string>
+    <string name="editor_browse">Выбрать</string>
+    <!-- DS2 §3.8: ряд воспроизведения — contentDescription + подсказка по долгому нажатию -->
+    <string name="editor_pb_from_start">С начала</string>
+    <string name="editor_pb_from_pointer">С указателя</string>
+    <string name="editor_pb_last4s">Последние 4 с</string>
+    <string name="editor_pb_stop">Стоп</string>
+    <string name="editor_pb_reset">Сбросить</string>
+    <!-- DS2 §3.8: диалог подтверждения сброса границ -->
+    <string name="editor_reset_dialog_title">Сбросить границы отрезка?</string>
+    <string name="editor_reset_confirm">Сбросить</string>
+    <string name="editor_reset_cancel">Отмена</string>
+    <string name="crop_title">Кадрировать</string>
+    <string name="crop_cancel">Отмена</string>
+    <string name="crop_done">Готово</string>
+    <!-- DS3 §2.4: фоновые образцы главного экрана. -->
+    <string name="settings_bg_title">Фон экрана</string>
+    <string name="settings_bg_cd_auto">Авто (по теме)</string>
+    <string name="settings_bg_cd_white">Белый</string>
+    <string name="settings_bg_cd_sand">Песок</string>
+    <string name="settings_bg_cd_sky">Небо</string>
+    <string name="settings_bg_cd_graphite">Графит</string>
+    <string name="settings_bg_cd_navy">Тёмно-синий</string>
+    <string name="settings_bg_cd_plum">Сливовый</string>
+    <string name="settings_bg_cd_black">Чёрный</string>
+</resources>

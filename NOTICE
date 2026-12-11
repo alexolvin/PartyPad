@@ -1,0 +1,25 @@
+NOTICE — third-party and owner-provided material
+
+## Backgrounds / Фоны
+
+App backgrounds shipped in `app/src/main/res/drawable-nodpi/bg_1.webp` … `bg_5.webp`
+come from the owner-provided archive `app_backgrounds_1440x3120.zip`
+(entries `png/bg_0N_1440x3120.png` and `webp/bg_0N_1440x3120.webp`, all 1440×3120).
+Provided by the project owner for use inside the app. Only the WebP copies enter the
+app; the PNG sources stay outside the repository.
+
+Фоны приложения `app/src/main/res/drawable-nodpi/bg_1.webp` … `bg_5.webp` получены из
+архива владельца `app_backgrounds_1440x3120.zip` (записи `png/bg_0N_1440x3120.png` и
+`webp/bg_0N_1440x3120.webp`, все 1440×3120). Предоставлены владельцем проекта для
+использования в приложении. В приложение идут только WebP; PNG-источники в
+репозиторий не кладутся.
+
+## Design sample / Образец дизайна
+
+A screenshot of a third-party point-of-sale app (kept locally, not distributed) was
+used only as a visual-language reference for the settings screen. It is not
+distributed in the app or the repository; all settings code and content are original.
+
+Скриншот чужого приложения-кассы (хранится локально, не распространяется) использован
+только как референс визуального языка экрана настроек. В приложение и репозиторий он
+не поставляется; весь код и содержимое экрана настроек — оригинальные.

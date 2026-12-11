@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy — PartyPad / Политика конфиденциальности</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         max-width: 46rem; margin: 0 auto; padding: 1.5rem 1rem 4rem;
+         line-height: 1.55; }
+  h1 { font-size: 1.5rem; margin-bottom: .2rem; }
+  h2 { font-size: 1.1rem; margin-top: 1.6rem; }
+  .meta { color: #666; font-size: .9rem; margin-top: 0; }
+  .lang { border-top: 2px solid #8884; margin-top: 2.5rem; padding-top: 1rem; }
+  .nav { font-size: .9rem; margin: .8rem 0 0; }
+  code { background: #8881; padding: .1em .3em; border-radius: 4px; }
+  footer { margin-top: 3rem; color: #666; font-size: .85rem; }
+  @media (prefers-color-scheme: dark) { a { color: #8ab4f8; } }
+</style>
+</head>
+<body>
+
+<nav class="nav"><a href="#en">English</a> · <a href="#ru">Русский</a></nav>
+
+<section class="lang" id="en">
+<h1>Privacy Policy — PartyPad</h1>
+<p class="meta">Effective: 2026-12-05. Version 0.1.0.</p>
+
+<p><strong>PartyPad</strong> ("the app") is an offline photo-grid app for
+parties (package <code>io.github.alexolvin.partypad</code>). It runs entirely
+on your device. This policy explains what the app stores, what (if anything)
+leaves your device, and your choices.</p>
+
+<h2>1. Who we are</h2>
+<p>PartyPad is an independent hobby project. There is <strong>no company, no
+account system and no server</strong> behind it. Contact:
+<a href="https://github.com/alexolvin">https://github.com/alexolvin</a>
+(GitHub).</p>
+
+<h2>2. What the app stores — all on your device</h2>
+<p>The app only stores data you create or select yourself, in the app's private
+storage on your phone:</p>
+<ul>
+<li><strong>Photos you import</strong> (from your gallery or via the system
+camera): a copy is saved into the app's private files
+(<code>files/photos/</code>).</li>
+<li><strong>Tile labels</strong> you type in the tile editor (name and a
+"gender" label used for demo avatars).</li>
+<li><strong>References to audio clips you pick</strong> (a content URI,
+display name, duration and the start/end trim you set). The audio files
+themselves stay in your own media library; the app does not copy them.</li>
+<li><strong>Playback and grid settings</strong> (grid sizes, overlay fade
+time, loudness normalization on/off, app language) and a
+<strong>loudness-analysis cache</strong> for the audio you picked.</li>
+</ul>
+
+<h2>3. What leaves your device</h2>
+<p>Nothing is sent to us — the app has <strong>no servers, no analytics, no
+ads and no crash-reporting SDK</strong>. Two flows are worth naming
+explicitly:</p>
+<ul>
+<li><strong>Android backup / device transfer (your choice, OS-level).</strong>
+If you have enabled Android's "Backup by Google One" or device-to-device
+transfer, the app's database, settings and imported photos are included in
+that backup, i.e. they are stored in <strong>your own</strong> cloud account
+(your Google Drive) or moved to <strong>your</strong> new device by the Android
+backup service. The app does not initiate or receive this transfer; it is a
+standard OS feature you control in system settings.</li>
+<li><strong>Tips via Google Play Billing.</strong> The app offers optional
+one-time "tip" purchases. Payment is processed entirely by <strong>Google
+Play</strong>; we never see or store your payment method or card data. The app
+only learns that a tip was purchased and consumed. This is why the app declares
+the <code>INTERNET</code> and <code>ACCESS_NETWORK_STATE</code> permissions —
+they are used <strong>only</strong> for this purchase flow (and the
+network-state check around playback).</li>
+</ul>
+
+<h2>4. Camera</h2>
+<p>Taking a photo with the on-screen camera button launches the <strong>system
+camera app</strong>; PartyPad itself holds no camera permission. The captured
+image is imported like any other photo (temporary copy lives in cache and is
+removed).</p>
+
+<h2>5. Children</h2>
+<p>The app is intended for users <strong>13 years and older</strong>. It has
+no social features: nothing you create is shared with, or visible to, other
+people. The app contains no ads and no in-app content beyond your own media.</p>
+
+<h2>6. Your choices and deletion</h2>
+<ul>
+<li>Delete a tile in the tile editor → its imported photo is deleted with it.</li>
+<li>Uninstall the app → <strong>all</strong> app data (database, settings,
+photos) is removed from the device.</li>
+<li>Backup copies remain in your cloud account until you remove them via your
+Android/Google backup settings — the app cannot delete those for you.</li>
+</ul>
+
+<h2>7. Changes</h2>
+<p>We may update this policy as the app evolves; the effective date above
+changes with it. The published version lives at
+<a href="https://alexolvin.github.io/partypad-legal/privacy">https://alexolvin.github.io/partypad-legal/privacy</a>.</p>
+
+<h2>8. Contact</h2>
+<p>Questions: <a href="https://github.com/alexolvin">https://github.com/alexolvin</a>
+(GitHub).</p>
+</section>
+
+<section class="lang" id="ru">
+<h1>Политика конфиденциальности — PartyPad</h1>
+<p class="meta">Действует с 2026-12-05. Версия 0.1.0.</p>
+
+<p><strong>PartyPad</strong> («приложение») — офлайн-приложение «фото-сетка»
+для вечеринок (пакет <code>io.github.alexolvin.partypad</code>). Оно работает
+полностью на вашем устройстве. Эта политика объясняет, что приложение
+хранит, что (если вообще что-то) покидает ваше устройство и какие у вас есть
+варианты.</p>
+
+<h2>1. Кто мы</h2>
+<p>PartyPad — независимый хобби-проект. За ним <strong>нет компании, системы
+аккаунтов и серверов</strong>. Связь:
+<a href="https://github.com/alexolvin">https://github.com/alexolvin</a>
+(GitHub).</p>
+
+<h2>2. Что хранит приложение — всё на вашем устройстве</h2>
+<p>Приложение хранит только те данные, которые вы создали или выбрали сами, в
+приватном хранилище приложения на телефоне:</p>
+<ul>
+<li><strong>Фотографии, которые вы импортировали</strong> (из галереи или через
+системную камеру): копия сохраняется в приватные файлы приложения
+(<code>files/photos/</code>).</li>
+<li><strong>Подписи плиток</strong>, которые вы вводите в редакторе плитки
+(имя и метка «gender», используемая для демо-аватаров).</li>
+<li><strong>Ссылки на выбранные вами аудиоклипы</strong> (content URI,
+отображаемое имя, длительность и заданные границы start/end). Сами аудиофайлы
+остаются в вашей медиатеке; приложение их не копирует.</li>
+<li><strong>Настройки воспроизведения и сетки</strong> (размеры сетки, время
+затухания оверлея, нормализация громкости вкл/выкл, язык приложения) и
+<strong>кэш анализа громкости</strong> для выбранных аудио.</li>
+</ul>
+
+<h2>3. Что покидает ваше устройство</h2>
+<p>Ничто не отправляется нам — у приложения <strong>нет серверов, аналитики,
+рекламы и SDK отчётов о сбоях</strong>. Два потока стоит назвать явно:</p>
+<ul>
+<li><strong>Резервное копирование Android / перенос на устройство (ваш выбор,
+уровень ОС).</strong> Если вы включили «Резервное копирование Google One» или
+перенос данных на новое устройство, база данных, настройки и импортированные
+фото приложения входят в этот бэкап, то есть хранятся в <strong>вашем
+собственном</strong> облачном аккаунте (ваш Google Drive) или переносятся на
+<strong>ваше</strong> новое устройство службой резервного копирования Android.
+Приложение не инициирует и не получает этот перенос; это стандартная функция
+ОС, которой вы управляете в системных настройках.</li>
+<li><strong>Чайевые через Google Play Billing.</strong> Приложение предлагает
+необязательные одноразовые «чаевые». Платёж обрабатывается целиком
+<strong>Google Play</strong>; мы никогда не видим и не храним ваши платёжные
+данные или данные карты. Приложение только узнаёт, что чаевые куплены и
+израсходованы. Поэтому приложение объявляет разрешения <code>INTERNET</code>
+и <code>ACCESS_NETWORK_STATE</code> — они используются <strong>только</strong>
+для этого потока покупок (и для проверки состояния сети вокруг
+воспроизведения).</li>
+</ul>
+
+<h2>4. Камера</h2>
+<p>Кнопка камеры на экране запускает <strong>системное приложение камеры</strong>;
+само PartyPad не имеет разрешения на камеру. Снимок импортируется как обычное
+фото (временная копия живёт в кэше и удаляется).</p>
+
+<h2>5. Дети</h2>
+<p>Приложение предназначено для пользователей <strong>от 13 лет</strong>. В нём
+нет социальных функций: ничего созданного вами не передается другим людям и не
+видно им. Приложение не содержит рекламы и никакого контента, кроме ваших
+собственных медиа.</p>
+
+<h2>6. Ваши варианты и удаление</h2>
+<ul>
+<li>Удалите плитку в редакторе плиток — её импортированное фото удалится вместе
+с ней.</li>
+<li>Удалите приложение — <strong>все</strong> данные приложения (база,
+настройки, фото) удаляются с устройства.</li>
+<li>Резервные копии остаются в вашем облачном аккаунте, пока вы не удалите их
+в настройках бэкапа Android/Google — приложение не может сделать это за
+вас.</li>
+</ul>
+
+<h2>7. Изменения</h2>
+<p>Мы можем обновлять эту политику по мере развития приложения; дата вступления
+в силу выше меняется вместе с ней. Опубликованная версия находится по адресу
+<a href="https://alexolvin.github.io/partypad-legal/privacy">https://alexolvin.github.io/partypad-legal/privacy</a>.</p>
+
+<h2>8. Связь</h2>
+<p>Вопросы: <a href="https://github.com/alexolvin">https://github.com/alexolvin</a>
+(GitHub).</p>
+</section>
+
+<footer>PartyPad · io.github.alexolvin.partypad · source: <code>legal/privacy_en.md</code>,
+<code>legal/privacy_ru.md</code> in the app repository.</footer>
+
+</body>
+</html>

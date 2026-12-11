@@ -1,0 +1,73 @@
+package io.github.alexolvin.partypad.media
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.DocumentsContract
+import io.github.alexolvin.partypad.domain.DocIds
+
+/**
+ * WP4 §3.2/§3.4: the URI-side helpers of the SAF journal and tree flow — the
+ * document id of an external-storage document and its volume class
+ * (`primary` / `non-primary`, by the document-id prefix, never the path).
+ */
+object SafUris {
+
+    const val DOCUMENTS_AUTHORITY = "com.android.externalstorage.documents"
+
+    /** The document id of [uri] for the external-storage provider, else null. */
+    fun docIdOf(uri: Uri): String? =
+        if (uri.authority == DOCUMENTS_AUTHORITY) {
+            runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
+        } else {
+            null
+        }
+
+    /**
+     * The document id of any `/document/…` or `/tree/…` URI (the tree flow of
+     * WP4 §3.4 works for whatever provider answered the picker, not only the
+     * external-storage one).
+     */
+    fun treeDocIdOf(uri: Uri): String? {
+        val segments = uri.pathSegments
+        return when (segments.firstOrNull()) {
+            "document" -> DocumentsContract.getDocumentId(uri).ifEmpty { null }
+            // A tree URI is /tree/<treeId>; getDocumentId parses only /document/
+            // URIs (it throws for those), so the tree id comes straight from the
+            // second segment — without it the whole WP4 §3.4 tree flow is dead.
+            "tree" -> segments.getOrNull(1)?.ifEmpty { null }
+            else -> null
+        }
+    }
+
+    /**
+     * The journal volume class of [uri]: `primary` / `non-primary` for external
+     * storage (document-id prefix), `primary` / `non-primary` for a `file`
+     * path under `/storage/emulated`, `other` for anything else.
+     */
+    fun volumeClassOf(uri: Uri): String =
+        docIdOf(uri)?.let { DocIds.volumeClass(it) }
+            ?: if (uri.scheme == "file") {
+                if (uri.path?.startsWith("/storage/emulated") == true) "primary" else "non-primary"
+            } else {
+                "other"
+            }
+
+    /**
+     * Whether [uri] points at the device's internal (primary) volume — the
+     * dialog text names the volume the owner picked from (S20+ finding: the
+     * same denial happens on both volumes). Covers external-storage document
+     * URIs (doc-id prefix), `file` URIs under `/storage/emulated`, and MediaStore
+     * URIs (`content://media/external_primary/...`).
+     */
+    fun isInternalVolume(uri: Uri): Boolean =
+        docIdOf(uri)?.let { DocIds.volumeClass(it) == "primary" }
+            ?: if (uri.scheme == "file") {
+                uri.path?.startsWith("/storage/emulated") == true
+            } else {
+                uri.pathSegments.getOrNull(1) == "external_primary"
+            }
+
+    /** Whether [uri] carries a persisted READ grant right now. */
+    fun hasPersistedRead(resolver: ContentResolver, uri: Uri): Boolean =
+        resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
+}

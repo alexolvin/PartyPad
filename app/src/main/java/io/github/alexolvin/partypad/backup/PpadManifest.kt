@@ -1,0 +1,168 @@
+package io.github.alexolvin.partypad.backup
+
+import io.github.alexolvin.partypad.config.BackgroundChoice
+import io.github.alexolvin.partypad.domain.TileColor
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * The `.ppad` manifest model (UX3 §2.2, UX4 §2.1). A tile entry carries every
+ * `tiles` column except `id`, `audio_uri`, `photo_path`, `updated_at`, plus
+ * the archive-relative references: `"photo": "photos/<n>.jpg"|null` and
+ * `"track": {"file", "display_name", "duration_ms"}|null`, `<n>` = tile
+ * position. Since `format_version` 2 the tile carries `color_key` (the
+ * lowercase [TileColor] key); a v1 document's `gender` is translated on
+ * import by the same map as the Room migration (MALE→blue, FEMALE→pink,
+ * NONE→grey). The settings object holds every DataStore key except
+ * `app_locale`.
+ */
+
+/** One track of the archive: the raw file under `tracks/` and its metadata. */
+data class PpadTrackEntry(
+    val file: String,
+    val displayName: String?,
+    val durationMs: Long?,
+)
+
+/** One tile of the manifest (see [PpadManifest] for the field contract). */
+data class PpadTileEntry(
+    val position: Int,
+    val name: String,
+    val colorKey: String,
+    val audioDisplayName: String?,
+    val audioDurationMs: Long?,
+    val startMs: Long?,
+    val endMs: Long?,
+    val photoScale: Float,
+    val photoOffsetX: Float,
+    val photoOffsetY: Float,
+    val fadeInMs: Int,
+    val fadeOutMs: Int,
+    val gainDbX10: Int,
+    val photo: String?,
+    val track: PpadTrackEntry?,
+)
+
+/** The parsed `manifest.json` document. */
+data class PpadManifest(
+    val format: String,
+    val formatVersion: Int,
+    val appVersion: String,
+    val createdUtc: String,
+    val gridLong: Int?,
+    val gridShort: Int?,
+    val themeMode: String?,
+    val bgColor: String? = null,
+    val tiles: List<PpadTileEntry>,
+)
+
+/** Serialises a manifest to the `manifest.json` object (DEFLATED in the zip). */
+fun PpadManifest.toJsonObject(): JSONObject {
+    val tilesArray = JSONArray()
+    tiles.forEach { tile ->
+        val o = JSONObject()
+            .put("position", tile.position)
+            .put("name", tile.name)
+            .put("color_key", tile.colorKey)
+            .put("audio_display_name", tile.audioDisplayName)
+            .put("audio_duration_ms", tile.audioDurationMs)
+            .put("start_ms", tile.startMs)
+            .put("end_ms", tile.endMs)
+            .put("photo_scale", tile.photoScale.toDouble())
+            .put("photo_offset_x", tile.photoOffsetX.toDouble())
+            .put("photo_offset_y", tile.photoOffsetY.toDouble())
+            .put("fade_in_ms", tile.fadeInMs)
+            .put("fade_out_ms", tile.fadeOutMs)
+            .put("gain_db_x10", tile.gainDbX10)
+        tile.photo?.let { o.put("photo", it) } ?: o.put("photo", JSONObject.NULL)
+        val track = tile.track
+        if (track == null) {
+            o.put("track", JSONObject.NULL)
+        } else {
+            o.put(
+                "track",
+                JSONObject()
+                    .put("file", track.file)
+                    .put("display_name", track.displayName)
+                    .put("duration_ms", track.durationMs),
+            )
+        }
+        tilesArray.put(o)
+    }
+    val settings = JSONObject()
+        .put("grid_long", gridLong)
+        .put("grid_short", gridShort)
+    themeMode?.let { settings.put("theme_mode", it) }
+    bgColor?.let { settings.put("bg_color", it) }
+    return JSONObject()
+        .put("format", format)
+        .put("format_version", formatVersion)
+        .put("app_version", appVersion)
+        .put("created_utc", createdUtc)
+        .put("settings", settings)
+        .put("tiles", tilesArray)
+}
+
+/**
+ * Parses `manifest.json`. Throws [org.json.JSONException] on a malformed or
+ * structurally wrong document — the caller turns that into
+ * [PpadErrorKind.INVALID_ARCHIVE].
+ */
+fun JSONObject.toManifest(): PpadManifest {
+    val settings = optJSONObject("settings") ?: JSONObject()
+    val tilesArray = getJSONArray("tiles")
+    val tiles = (0 until tilesArray.length()).map { i ->
+        val o = tilesArray.getJSONObject(i)
+        val track = o.optJSONObject("track")
+        PpadTileEntry(
+            position = o.getInt("position"),
+            name = o.getString("name"),
+            colorKey = if (o.has("color_key")) {
+                o.getString("color_key")
+            } else {
+                TileColor.fromLegacyGender(o.getString("gender")).key
+            },
+            audioDisplayName = o.optStringOrNull("audio_display_name"),
+            audioDurationMs = o.optLongOrNull("audio_duration_ms"),
+            startMs = o.optLongOrNull("start_ms"),
+            endMs = o.optLongOrNull("end_ms"),
+            photoScale = o.optDouble("photo_scale", 1.0).toFloat(),
+            photoOffsetX = o.optDouble("photo_offset_x", 0.0).toFloat(),
+            photoOffsetY = o.optDouble("photo_offset_y", 0.0).toFloat(),
+            fadeInMs = o.getInt("fade_in_ms"),
+            fadeOutMs = o.getInt("fade_out_ms"),
+            gainDbX10 = o.getInt("gain_db_x10"),
+            photo = o.optStringOrNull("photo"),
+            track = track?.let {
+                PpadTrackEntry(
+                    file = it.getString("file"),
+                    displayName = it.optStringOrNull("display_name"),
+                    durationMs = it.optLongOrNull("duration_ms"),
+                )
+            },
+        )
+    }
+    return PpadManifest(
+        format = getString("format"),
+        formatVersion = getInt("format_version"),
+        appVersion = optString("app_version", ""),
+        createdUtc = optString("created_utc", ""),
+        gridLong = settings.optIntOrNull("grid_long"),
+        gridShort = settings.optIntOrNull("grid_short"),
+        themeMode = settings.optStringOrNull("theme_mode"),
+        // DS3 §2.4: an unknown background key imports as auto (null).
+        bgColor = settings.optStringOrNull("bg_color")?.takeIf { key ->
+            BackgroundChoice.ALL.any { it.key == key }
+        },
+        tiles = tiles,
+    )
+}
+
+private fun JSONObject.optStringOrNull(key: String): String? =
+    if (has(key) && !JSONObject.NULL.equals(get(key))) optString(key) else null
+
+private fun JSONObject.optLongOrNull(key: String): Long? =
+    if (has(key) && !JSONObject.NULL.equals(get(key))) optLong(key) else null
+
+private fun JSONObject.optIntOrNull(key: String): Int? =
+    if (has(key) && !JSONObject.NULL.equals(get(key))) optInt(key) else null

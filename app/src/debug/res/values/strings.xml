@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_orientation_title">Orientation</string>
+    <string name="debug_orientation_content">content: %1$d°</string>
+</resources>

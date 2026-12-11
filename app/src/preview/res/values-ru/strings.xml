@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U0 (addendum UX1): preview build type launcher name (brand, not translated). -->
+<resources>
+    <string name="app_name">PartyPad Preview</string>
+</resources>

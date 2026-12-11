@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Preview-only manifest (UX4 §3.1): installs the «Диагностика» settings
+     section at startup. The release build keeps no reference to it (G6). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <provider
+            android:name="io.github.alexolvin.partypad.preview.PreviewInitProvider"
+            android:authorities="${applicationId}.previewInit"
+            android:exported="false" />
+    </application>
+</manifest>

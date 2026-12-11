@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PartyPad</string>
+    <string name="grid_placeholder">P0 skeleton</string>
+    <string name="no_photo">No photo</string>
+    <string name="settings_title">Settings</string>
+
+    <!-- Settings (3.4): grid size, tips, legal -->
+    <string name="settings_back">Back</string>
+    <string name="settings_grid_long">Long side</string>
+    <string name="settings_grid_short">Short side</string>
+    <string name="settings_step_minus">−</string>
+    <string name="settings_step_plus">+</string>
+    <!-- REL1 §1: grid-shrink confirmation — the tile count via plurals (en: one/other). -->
+    <plurals name="settings_grid_shrink_warning">
+        <item quantity="one">Shrinking the grid will delete %1$d tile with data: %2$s. Continue?</item>
+        <item quantity="other">Shrinking the grid will delete %1$d tiles with data: %2$s. Continue?</item>
+    </plurals>
+    <string name="settings_grid_shrink_tile_number">No. %1$d</string>
+    <string name="settings_grid_shrink_save_copy">Save a copy</string>
+    <string name="settings_grid_shrink_delete">Delete and shrink</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_tips">Support the developer</string>
+    <string name="settings_tips_unavailable">Purchases are unavailable right now</string>
+    <string name="settings_tips_thanks">Thanks for your support!</string>
+    <string name="settings_tips_item_problem">This tip is already owned or unavailable</string>
+    <string name="settings_tips_error">Purchase failed, please try again</string>
+    <string name="settings_tip_row">%1$s — %2$s</string>
+    <string name="settings_tip_small">Small tip</string>
+    <string name="settings_tip_medium">Medium tip</string>
+    <string name="settings_tip_large">Large tip</string>
+    <string name="settings_tip_no_price">—</string>
+    <string name="settings_privacy">Privacy policy</string>
+    <string name="settings_licenses">Open-source licenses</string>
+    <string name="settings_licenses_loading">Loading…</string>
+    <string name="settings_version">Version</string>
+
+    <!-- Backup .ppad (UX3 §2): the «Backup» section -->
+    <string name="settings_backup">Backup</string>
+    <string name="settings_backup_export">Export</string>
+    <string name="settings_backup_import">Import</string>
+    <string name="settings_backup_exporting">Exporting… %1$d/%2$d</string>
+    <string name="settings_backup_importing">Importing…</string>
+    <!-- UX4 §4.1: counts go through plurals (en: one/other). -->
+    <plurals name="settings_backup_export_result">
+        <item quantity="one">Exported %1$d tile, without track: %2$d</item>
+        <item quantity="other">Exported %1$d tiles, without track: %2$d</item>
+    </plurals>
+    <plurals name="settings_backup_import_result">
+        <item quantity="one">Imported %1$d tile</item>
+        <item quantity="other">Imported %1$d tiles</item>
+    </plurals>
+    <string name="settings_backup_confirm">Current tiles and settings will be replaced</string>
+    <string name="settings_backup_confirm_replace">Replace</string>
+    <string name="settings_backup_confirm_cancel">Cancel</string>
+    <string name="settings_backup_error_invalid">This file is not a PartyPad backup</string>
+    <string name="settings_backup_error_newer">File was created by a newer version of PartyPad</string>
+    <string name="settings_backup_error_too_large">Archive is too large</string>
+    <string name="settings_backup_error_io">Failed to read or write files</string>
+
+    <!-- Tile badges (3.2) -->
+    <string name="no_track">No track</string>
+    <string name="unavailable">Unavailable</string>
+    <!-- UX2 §2.5: the reason shown before the editor opens for an unavailable track -->
+    <string name="track_unavailable_toast">Track unavailable — open the editor</string>
+    <!-- WP4 §3.4: the owner's decision dialog on a denied SAF read -->
+    <string name="access_denied_message">No access to the file on the memory card. Grant access to the music folder — once.</string>
+    <string name="access_denied_message_internal">No access to the file in the internal memory. Grant access to the music folder — once.</string>
+    <string name="access_allow">Allow</string>
+    <string name="access_cancel">Cancel</string>
+    <string name="track_not_bound_toast">Track not bound: no access</string>
+
+    <!-- Tile accessibility (T-P8-5): template "Tile N, <name>, <state>" -->
+    <string name="tile_content_desc">Tile %1$d, %2$s, %3$s</string>
+    <string name="tile_content_desc_no_name">Tile %1$d, %2$s</string>
+    <string name="state_idle">not playing</string>
+    <string name="state_starting">starting</string>
+    <string name="state_playing">playing</string>
+    <string name="state_fading">fading</string>
+
+    <!-- Editor (UX2 §3 + UX4 §2): preview tile + sheet, color swatches, mini map, audio -->
+    <string name="editor_photo_edit">Edit photo</string>
+    <string name="editor_name_placeholder">Name</string>
+    <string name="editor_title">Tile settings</string>
+    <string name="editor_color_cd_blue">Blue</string>
+    <string name="editor_color_cd_indigo">Indigo</string>
+    <string name="editor_color_cd_violet">Violet</string>
+    <string name="editor_color_cd_pink">Pink</string>
+    <string name="editor_color_cd_red">Red</string>
+    <string name="editor_color_cd_orange">Orange</string>
+    <string name="editor_color_cd_teal">Teal</string>
+    <string name="editor_color_cd_green">Green</string>
+    <string name="editor_color_cd_grey">Grey</string>
+    <string name="editor_sheet_camera">Camera</string>
+    <string name="editor_sheet_gallery">Gallery</string>
+    <string name="editor_photo_delete">Remove photo</string>
+    <string name="editor_audio_pick">Choose track</string>
+
+    <!-- Waveform clip editor (U2 + UX2 §3.6): icon buttons, no numeric fields -->
+    <string name="editor_waveform_start_minus">Start −0.1 s</string>
+    <string name="editor_waveform_start_plus">Start +0.1 s</string>
+    <string name="editor_waveform_end_minus">End −0.1 s</string>
+    <string name="editor_waveform_end_plus">End +0.1 s</string>
+    <!-- DS2 §3.7: boundary pair labels with the time under each pair -->
+    <string name="editor_waveform_group_start">Start</string>
+    <string name="editor_waveform_group_end">End</string>
+    <string name="editor_waveform_unavailable">Waveform unavailable</string>
+    <string name="editor_waveform_handle_start">Start handle</string>
+    <string name="editor_waveform_handle_end">End handle</string>
+    <string name="editor_waveform_playhead">Playhead</string>
+
+    <!-- Per-tile playback parameters (UX3 §1.5): slider rows under the waveform -->
+    <string name="editor_fade_in">Fade in</string>
+    <string name="editor_fade_out">Fade out</string>
+    <string name="editor_volume">Volume</string>
+    <string name="editor_fade_value">%1$.1f s</string>
+    <string name="editor_gain_value">%1$+.1f dB</string>
+    <string name="editor_gain_value_zero">0 dB</string>
+    <string name="main_title">Party Pad</string>
+    <string name="ad_stub">AdMob</string>
+    <string name="tile_stop_button">Stop</string>
+    <string name="editor_browse">Browse</string>
+    <!-- DS2 §3.8: playback row — contentDescription + long-press tooltip -->
+    <string name="editor_pb_from_start">From start</string>
+    <string name="editor_pb_from_pointer">From pointer</string>
+    <string name="editor_pb_last4s">Last 4 s</string>
+    <string name="editor_pb_stop">Stop</string>
+    <string name="editor_pb_reset">Reset</string>
+    <!-- DS2 §3.8: the reset-bounds confirmation dialog -->
+    <string name="editor_reset_dialog_title">Reset clip bounds?</string>
+    <string name="editor_reset_confirm">Reset</string>
+    <string name="editor_reset_cancel">Cancel</string>
+    <string name="crop_title">Crop photo</string>
+    <string name="crop_cancel">Cancel</string>
+    <string name="crop_done">Done</string>
+    <!-- DS3 §2.4: screen background swatches. -->
+    <string name="settings_bg_title">Screen background</string>
+    <string name="settings_bg_cd_auto">Auto (theme)</string>
+    <string name="settings_bg_cd_white">White</string>
+    <string name="settings_bg_cd_sand">Sand</string>
+    <string name="settings_bg_cd_sky">Sky</string>
+    <string name="settings_bg_cd_graphite">Graphite</string>
+    <string name="settings_bg_cd_navy">Navy</string>
+    <string name="settings_bg_cd_plum">Plum</string>
+    <string name="settings_bg_cd_black">Black</string>
+</resources>

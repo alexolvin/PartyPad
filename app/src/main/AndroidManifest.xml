@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Camera is optional (used only via ACTION_IMAGE_CAPTURE without declaring CAMERA, D2). -->
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+
+    <!-- WP4 §3 (S20+ 2026-12-10): the owner's audio files live in MediaStore
+         volumes on API 33+; without this the delegated opens of the granted SAF
+         URIs deny the read probes on Samsung. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+
+    <application
+        android:name=".App"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/full_backup_content"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.PartyPad"
+        tools:ignore="UnusedAttribute">
+
+        <!-- UX4 §1.1: portrait-locked — the grid layout and the bottom panel
+             never move on device rotation; only each tile's *content* rotates
+             to the sensor angle (OrientationSource, T-P2-1 as amended by
+             owner 2026-12-08). The 2×5→2×5 landscape reflow (U3.5) is removed. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:theme="@style/Theme.PartyPad"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Tile editor (3.3); UX4 §1.1: also portrait-locked; not exported.
+             The lock is the owner requirement (§1.1): LockedOrientationActivity /
+             DiscouragedApi are ChromeOS / Android-16+ advisories that contradict
+             the fixed layout, so they are ignored at these two elements only. -->
+        <activity
+            android:name=".ui.editor.EditorActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity" />
+
+        <!-- WP4 §2.2: the full-screen photo crop screen; portrait-locked like
+             the editor (UX4 §1.1), not exported. -->
+        <activity
+            android:name=".ui.editor.PhotoCropActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity" />
+
+        <!-- FileProvider for camera temp files (cache/camera/ only). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+
+</manifest>

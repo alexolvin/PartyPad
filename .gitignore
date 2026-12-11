@@ -1,0 +1,94 @@
+# --- Gradle / Android ---
+.gradle/
+build/
+app/build/
+local.properties
+dist/
+.kotlin/
+
+# --- Keystores: real files live outside the repository ---
+*.jks
+*.keystore
+keystore.properties
+!keystore.properties.example
+
+# --- Secrets and local configuration ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+credentials.json
+secrets.yaml
+secrets.yml
+broker.env
+
+# --- Agent / local AI tooling (never publish) ---
+.agent/
+.agents/
+.claude/
+.codex/
+.cursor/
+.aider/
+.continue/
+.windsurf/
+.sweep/
+.goose/
+.idea-agent/
+*.agent.md
+.scratch/
+.qwen/
+QWEN.md
+
+# --- Local-only working artifacts of this project (never publish) ---
+evidence/
+.handoff/
+review/
+tools/
+play/
+design/
+app-review-readiness.json
+.evidence-store/
+
+# --- Terminal sessions, multiplexers, and dumps ---
+*.tmux
+*.tmux.log
+tmux-client-*
+tmux-server-*
+screenlog.*
+*.screenlog
+zellij-dump*
+nohup.out
+*.cast
+pane-capture*
+session-dump*
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# --- Editors ---
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json.example
+
+# --- Logs and caches ---
+*.log
+.cache/
+tmp/
+temp/
+
+# --- Python (helper scripts) ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
