@@ -45,13 +45,13 @@ enum class TileColor {
 }
 
 /**
- * Normalised photo framing (UX2 §3.2.5, UX6 §2): zoom [scale] (1 = the Fit base
- * draw of the content box) and the centred offset in content-box units. The
- * transform is stored per tile and applied identically in the grid, the editor
- * preview and the crop screen at any L x S, orientation and tile size, because
- * the zoom is centred and the offset is relative to the drawn content box,
- * never to pixels; the part of the box the photo does not cover is filled with
- * the theme's tile background colour.
+ * Normalised photo framing (UX2 §3.2.5, UX6 §2): zoom [scale] (1 = the Cover
+ * base draw of the content box — the same draw the grid tile, the editor
+ * preview and the crop screen all use) and the centred offset in content-box
+ * units. The transform is stored per tile and applied identically in the grid,
+ * the editor preview and the crop screen at any L x S, orientation and tile
+ * size, because the zoom is centred and the offset is relative to the drawn
+ * content box, never to pixels.
  */
 data class PhotoTransform(
     val scale: Float = 1f,
@@ -62,35 +62,36 @@ data class PhotoTransform(
         val Identity = PhotoTransform()
 
         /**
-         * UX6 §2: the fraction of the content box each axis covers under the
-         * Fit base draw (the photo keeps its aspect inside the box): a photo
-         * wider than the frame is width-bound (fitX = 1), narrower height-bound.
-         * [photoAspect] = width/height of the photo, [frameAspect] = the content
-         * box aspect.
+         * The fraction of the content box the photo's own drawn size reaches on
+         * each axis under the Cover base draw (the photo keeps its aspect and
+         * covers the whole box, exactly like the grid tile): a photo wider than
+         * the frame is height-bound (coverY = 1, the drawn width overflows the
+         * box), narrower width-bound. [photoAspect] = width/height of the
+         * photo, [frameAspect] = the content box aspect.
          */
-        fun fitFractions(photoAspect: Float, frameAspect: Float): Pair<Float, Float> =
+        fun coverFractions(photoAspect: Float, frameAspect: Float): Pair<Float, Float> =
             if (photoAspect >= frameAspect) {
-                Pair(1f, frameAspect / photoAspect)
-            } else {
                 Pair(photoAspect / frameAspect, 1f)
+            } else {
+                Pair(1f, frameAspect / photoAspect)
             }
 
         /**
          * Clamp to the gesture limits (UX6 §2): zoom inside [Tunables.photoZoomMin,
-         * Tunables.photoZoomMax]; the offset inside ±`scale * fit / 2` per axis,
+         * Tunables.photoZoomMax]; the offset inside ±`scale * cover / 2` per axis,
          * the shift that puts the photo's own edge at the frame centre — with
-         * [fitX]/[fitY] from [fitFractions] every point of the photo can reach
-         * the centre at any scale (a point at normalised photo position p needs
-         * offset `(0.5 - p) * scale * fit`, and |0.5 - p| <= 0.5).
+         * [coverX]/[coverY] from [coverFractions] every point of the photo can
+         * reach the centre at any scale (a point at normalised photo position p
+         * needs offset `(0.5 - p) * scale * cover`, and |0.5 - p| <= 0.5).
          */
         fun clamp(
             t: PhotoTransform,
-            fitX: Float = 1f,
-            fitY: Float = 1f,
+            coverX: Float = 1f,
+            coverY: Float = 1f,
         ): PhotoTransform {
             val s = t.scale.coerceIn(Tunables.photoZoomMin, Tunables.photoZoomMax)
-            val maxOffX = s * fitX / Tunables.photoOffsetClampDivisor
-            val maxOffY = s * fitY / Tunables.photoOffsetClampDivisor
+            val maxOffX = s * coverX / Tunables.photoOffsetClampDivisor
+            val maxOffY = s * coverY / Tunables.photoOffsetClampDivisor
             return PhotoTransform(
                 s,
                 t.offsetX.coerceIn(-maxOffX, maxOffX),

@@ -230,14 +230,14 @@ class EditorActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
             val data = res.data
             if (res.resultCode == Activity.RESULT_OK && data != null) {
-                // UX6 §2: the clamp bounds follow the photo's Fit fractions in
-                // the frame aspect (the crop screen clamped with the same fit,
+                // UX6 §2: the clamp bounds follow the photo's Cover fractions in
+                // the frame aspect (the crop screen clamped with the same cover,
                 // this re-clamps defensively on the stored draft).
                 val aspect = PhotoBounds.aspect(
                     container.photoImporter.photoFile(draft.value.photoRelPath),
                 )
-                val fit = if (aspect != null) {
-                    PhotoTransform.fitFractions(aspect, cropFrameAspect.value)
+                val cover = if (aspect != null) {
+                    PhotoTransform.coverFractions(aspect, cropFrameAspect.value)
                 } else {
                     1f to 1f
                 }
@@ -257,8 +257,8 @@ class EditorActivity : ComponentActivity() {
                                 PhotoTransform.Identity.offsetY,
                             ),
                         ),
-                        fit.first,
-                        fit.second,
+                        cover.first,
+                        cover.second,
                     ),
                 )
                 markPersist(TileField.PHOTO)

@@ -71,11 +71,11 @@ fun CropScreen(
     // pointerInput on `transform` would restart (cancel) an in-flight gesture
     // on the first stored change.
     val currentTransform by rememberUpdatedState(transform)
-    // UX6 §2: the clamp bounds follow the photo's Fit fractions in the frame
+    // UX6 §2: the clamp bounds follow the photo's Cover fractions in the frame
     // aspect, so any photo point can reach the centre at any scale.
     val photoAspect = remember(photoFile) { PhotoBounds.aspect(photoFile) }
-    val fit = if (photoAspect != null) {
-        PhotoTransform.fitFractions(photoAspect, frameAspect)
+    val cover = if (photoAspect != null) {
+        PhotoTransform.coverFractions(photoAspect, frameAspect)
     } else {
         1f to 1f
     }
@@ -130,8 +130,8 @@ fun CropScreen(
                                         offsetX = t.offsetX + pan.x / frameW,
                                         offsetY = t.offsetY + pan.y / frameH,
                                     ),
-                                    fit.first,
-                                    fit.second,
+                                    cover.first,
+                                    cover.second,
                                 ),
                             )
                         }
@@ -157,9 +157,9 @@ fun CropScreen(
                         AsyncImage(
                             model = photoFile,
                             contentDescription = null,
-                            // UX6 §2: Fit base draw — identical to the tile and
+                            // UX6 §2: Cover base draw — identical to the tile and
                             // the preview render of the stored transform.
-                            contentScale = ContentScale.Fit,
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .testTag("crop_photo")
@@ -205,7 +205,7 @@ fun CropScreen(
             onValueChange = {
                 sliderScale = it
                 onTransformChange(
-                    PhotoTransform.clamp(transform.copy(scale = it), fit.first, fit.second),
+                    PhotoTransform.clamp(transform.copy(scale = it), cover.first, cover.second),
                 )
             },
             valueRange = Tunables.photoZoomMin..Tunables.photoZoomMax,

@@ -35,7 +35,7 @@ import kotlin.math.abs
 /**
  * T-UX6-6 (UX6 §2, WP5): at scale 1× every corner of the photo can reach the
  * centre of the crop frame — one-finger pan on the frame drives the stored
- * offset to its clamp bound (`±scale * fit / 2`), «Готово» stores the framing,
+ * offset to its clamp bound (`±scale * cover / 2`), «Готово» stores the framing,
  * and the crop screen, the editor preview and the grid tile all render the
  * SAME frame: SSIM ≥ 0.90 over the content-box band ([UX2TransformSsimTest]
  * metric, band = 10..90 % × 36..66 % of the content box on all three renders).
@@ -77,9 +77,9 @@ class Ux6CropSsimTest {
                 frameBox = frame
                 if (frameAspect < 0f) {
                     frameAspect = frame.width / frame.height
-                    val fit = PhotoTransform.fitFractions(photoAspect, frameAspect)
-                    fitX = fit.first
-                    fitY = fit.second
+                    val cover = PhotoTransform.coverFractions(photoAspect, frameAspect)
+                    fitX = cover.first
+                    fitY = cover.second
                 }
                 // One finger pans; the instrumented injection delivers a single
                 // move event whose offset delta is the drag fraction of the node
@@ -177,8 +177,8 @@ class Ux6CropSsimTest {
         }
 
         diag.put("frame_aspect", frameAspect.toDouble())
-            .put("fit_x", fitX.toDouble())
-            .put("fit_y", fitY.toDouble())
+            .put("cover_x", fitX.toDouble())
+            .put("cover_y", fitY.toDouble())
             .put("photo_aspect", photoAspect.toDouble())
         File(ctx.filesDir, "ux6").mkdirs()
         File(ctx.filesDir, "ux6/ux6_crop_ssim_result.json").writeText(diag.toString(2))

@@ -122,12 +122,12 @@ object Tunables {
     const val exifRotate270 = 270f
 
     // --- Photo transform (UX2 §3.2.5, UX6 §2) -------------------------------
-    /** Pinch-zoom limits of the editor preview / grid photo (1 = the Fit base
-     *  draw: the whole photo visible inside the content box). */
+    /** Pinch-zoom limits of the editor preview / grid photo (1 = the Cover
+     *  base draw: the photo covers the whole content box). */
     const val photoZoomMin = 1.0f
     const val photoZoomMax = 4.0f
     /** UX6 §2: divisor of the offset clamp — the photo's own edge at the frame
-     *  centre is `scale * fit / photoOffsetClampDivisor` per axis (maxOff). */
+     *  centre is `scale * cover / photoOffsetClampDivisor` per axis (maxOff). */
     const val photoOffsetClampDivisor = 2f
 
     // --- Tile press (UX2 §4.1) ----------------------------------------------

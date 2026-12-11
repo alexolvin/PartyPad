@@ -58,11 +58,11 @@ class PhotoCropActivity : ComponentActivity() {
         container = (application as PartyPadApplication).container
         val photoRel = intent.getStringExtra(EXTRA_PHOTO_REL)
         val frameAspect = intent.getFloatExtra(EXTRA_FRAME_ASPECT, 1f)
-        // UX6 §2: the clamp bounds follow the photo's Fit fractions in the
+        // UX6 §2: the clamp bounds follow the photo's Cover fractions in the
         // frame aspect, so any photo point can reach the centre at any scale.
         val aspect = PhotoBounds.aspect(container.photoImporter.photoFile(photoRel))
-        val fit = if (aspect != null) {
-            PhotoTransform.fitFractions(aspect, frameAspect)
+        val cover = if (aspect != null) {
+            PhotoTransform.coverFractions(aspect, frameAspect)
         } else {
             1f to 1f
         }
@@ -72,8 +72,8 @@ class PhotoCropActivity : ComponentActivity() {
                 offsetX = intent.getFloatExtra(EXTRA_OFFSET_X, PhotoTransform.Identity.offsetX),
                 offsetY = intent.getFloatExtra(EXTRA_OFFSET_Y, PhotoTransform.Identity.offsetY),
             ),
-            fit.first,
-            fit.second,
+            cover.first,
+            cover.second,
         )
         setContent {
             val themeTag by container.settings.themeMode.collectAsState(initial = null)
@@ -83,7 +83,7 @@ class PhotoCropActivity : ComponentActivity() {
                     frameAspect = frameAspect,
                     transform = transform.value,
                     onTransformChange = {
-                        transform.value = PhotoTransform.clamp(it, fit.first, fit.second)
+                        transform.value = PhotoTransform.clamp(it, cover.first, cover.second)
                     },
                     onCancel = { finishWith(Activity.RESULT_CANCELED, null) },
                     onDone = {
