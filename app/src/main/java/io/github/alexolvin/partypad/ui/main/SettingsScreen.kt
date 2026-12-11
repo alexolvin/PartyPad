@@ -1,40 +1,59 @@
 package io.github.alexolvin.partypad.ui.main
 
-import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Mail
+import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,12 +64,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.mikepenz.aboutlibraries.ui.compose.LibraryDefaults
 import com.mikepenz.aboutlibraries.ui.compose.android.produceLibraries
 import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
@@ -59,35 +87,39 @@ import io.github.alexolvin.partypad.AppContainer
 import io.github.alexolvin.partypad.BuildConfig
 import io.github.alexolvin.partypad.DiagnosticsUiProvider
 import io.github.alexolvin.partypad.R
-import io.github.alexolvin.partypad.backup.PpadBackup
 import io.github.alexolvin.partypad.backup.PpadErrorKind
 import io.github.alexolvin.partypad.backup.PpadException
-import io.github.alexolvin.partypad.billing.TipsOutcome
-import io.github.alexolvin.partypad.billing.TipsRepository
+import io.github.alexolvin.partypad.config.AppBackground
 import io.github.alexolvin.partypad.config.BackgroundChoice
 import io.github.alexolvin.partypad.config.ThemeMode
 import io.github.alexolvin.partypad.config.ThemeTokens
 import io.github.alexolvin.partypad.config.Tunables
 import io.github.alexolvin.partypad.domain.GridShrinker
 import io.github.alexolvin.partypad.domain.Tile
+import io.github.alexolvin.partypad.ui.common.feedbackClick
 import io.github.alexolvin.partypad.ui.theme.LocalPalette
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
 /**
- * The settings screen (TZ §3.4, §7 P7). Everything the TZ lists lives here:
- * grid size steppers (3.4.1), tips (3.4.4), per-app language (3.4.5, API < 33
- * only — 33+ is system-driven), privacy policy (3.4.6), open-source licenses
- * (3.4.7) and the version (3.4.8). The global fade-out duration and the P5
- * loudness gain moved to the per-tile parameters (UX3 §1) and are gone from
- * here.
+ * The settings screen — DS4 §3: the sample's visual language (kept locally,
+ * reference only): top bar with the back arrow and the bold
+ * title over a thin line; an info card (app icon in a circle, two lines); the
+ * groups with uppercase muted labels above 16 dp cards (surfaceContainer fill,
+ * 1 dp outlineVariant border); 56 dp rows with a 24 dp outline icon left and the
+ * muted value / chevron right; dividers indented to the text start. Content per
+ * the DS4 §3 table: PartyPad info, ОФОРМЛЕНИЕ (theme sheet, background screen),
+ * СЕТКА (the existing L×S steppers with the REL1 shrink dialog), ДАННЫЕ (.ppad
+ * export/import), ПОДДЕРЖКА (feedback mailto, per-app language on API 33+,
+ * privacy, licenses, and the debug/preview-only diagnostics rows).
  *
- * Tips and licenses are sub-routes of this screen (a state, not a nav graph);
- * the hardware back key unwinds one level at a time. Every control is a `Text`
- * node or a standard M3 control so the e2e driver can locate it in a `ui_dump`
- * without Compose test tags (T-P4-4/5, T-P7-1/2/4/6/7). All numbers come from
- * [Tunables] / [ThemeTokens] (gate G1); no literal lives in this file.
+ * Backgrounds are a sub-route; theme and grid size are sheets of this screen
+ * (states, not a nav graph); the hardware back key unwinds one level at a time.
+ * Every control
+ * stays a `Text` node or a standard M3 control so the e2e driver can locate it
+ * in a `ui_dump` without Compose test tags (T-P4-4/5, T-P7-1/6/7). All numbers
+ * come from [Tunables] / [ThemeTokens] (gate G1).
  */
 @Composable
 fun SettingsScreen(
@@ -100,7 +132,7 @@ fun SettingsScreen(
     BackHandler {
         when (route) {
             SettingsRoute.MAIN -> onBack()
-            SettingsRoute.TIPS, SettingsRoute.LIBRARIES -> route = SettingsRoute.MAIN
+            SettingsRoute.BACKGROUND, SettingsRoute.LIBRARIES -> route = SettingsRoute.MAIN
         }
     }
     when (route) {
@@ -110,17 +142,17 @@ fun SettingsScreen(
             onExit = onBack,
             onNavigate = { route = it },
         )
-        SettingsRoute.TIPS -> TipsScreen(
-            repository = container.tipsRepository,
+        SettingsRoute.BACKGROUND -> BackgroundPickerScreen(
+            container = container,
             onBack = { route = SettingsRoute.MAIN },
         )
         SettingsRoute.LIBRARIES -> LibrariesScreen(onBack = { route = SettingsRoute.MAIN })
     }
 }
 
-private enum class SettingsRoute { MAIN, TIPS, LIBRARIES }
+private enum class SettingsRoute { MAIN, BACKGROUND, LIBRARIES }
 
-// ---- Main list (3.4.1..3.4.8) ------------------------------------------------
+// ---- Main list (DS4 §3) -------------------------------------------------------
 
 @Composable
 private fun SettingsMain(
@@ -134,8 +166,8 @@ private fun SettingsMain(
     val scope = rememberCoroutineScope()
     val gridLong by settings.gridLong.collectAsState(initial = Tunables.gridLongDefault)
     val gridShort by settings.gridShort.collectAsState(initial = Tunables.gridShortDefault)
-    // DS3 §2.4: the picked screen background swatch (null/unknown == auto).
-    val bgChoice = BackgroundChoice.fromKey(bgColor)
+    // DS4 §4: the picked background (colour or image); null/unknown == auto.
+    val current = AppBackground.fromKey(bgColor)
     val themeTag by settings.themeMode.collectAsState(initial = null)
     val themeMode = ThemeMode.fromTag(themeTag)
 
@@ -186,141 +218,282 @@ private fun SettingsMain(
         }
     }
 
+    // DS4 §3 sheets: theme picker + grid size.
+    var themeSheet by remember { mutableStateOf(false) }
+    var gridSheet by remember { mutableStateOf(false) }
+
+    // UX3 §2.1: .ppad export/import state (the ДАННЫЕ rows of the DS4 §3 table).
+    val backup = container.ppadBackup
+    var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var importing by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var messageIsError by remember { mutableStateOf(false) }
+    var pendingImport by remember { mutableStateOf<Uri?>(null) }
+    val busy = progress != null || importing
+    val res = LocalResources.current
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(BACKUP_MIME),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            message = null
+            progress = 0 to Tunables.totalTiles
+            try {
+                val outcome = backup.exportTo(uri) { done, total -> progress = done to total }
+                message = res.getQuantityString(
+                    R.plurals.settings_backup_export_result,
+                    outcome.exportedTiles,
+                    outcome.exportedTiles,
+                    outcome.missingTracks,
+                )
+                messageIsError = false
+            } catch (e: PpadException) {
+                message = errorTexts[e.kind]
+                messageIsError = true
+            } finally {
+                progress = null
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) pendingImport = uri
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(ThemeTokens.screenPaddingDp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            SettingsHeader(stringResource(R.string.settings_title), onExit)
-            Spacer(Modifier.height(ThemeTokens.editorSectionGapDp))
-            // 3.4.1: grid size — long side 3..7, short side 1..4.
-            StepperRow(
-                label = stringResource(R.string.settings_grid_long),
-                value = gridLong.toString(),
-                minusEnabled = gridLong > Tunables.gridLongMin,
-                plusEnabled = gridLong < Tunables.gridLongMax,
-                minusTag = "stepper_long_minus",
-                plusTag = "stepper_long_plus",
-                onMinus = {
+            SettingsTopBar(stringResource(R.string.settings_title), onExit)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ThemeTokens.screenPaddingDp),
+            ) {
+                Spacer(Modifier.height(ThemeTokens.settingsInfoTopGapDp))
+                InfoCard()
+
+                Spacer(Modifier.height(ThemeTokens.settingsGroupGapDp))
+                GroupLabel(stringResource(R.string.settings_group_appearance))
+                SettingsCard {
+                    SettingsRow(
+                        icon = Icons.Filled.DarkMode,
+                        title = stringResource(R.string.settings_theme),
+                        value = themeName(themeMode),
+                        onClick = { themeSheet = true },
+                        testTag = "row_theme",
+                    )
+                    SettingsDivider()
+                    SettingsRow(
+                        icon = Icons.Filled.Wallpaper,
+                        title = stringResource(R.string.settings_bg_title),
+                        onClick = { onNavigate(SettingsRoute.BACKGROUND) },
+                        testTag = "row_background",
+                        content = { BackgroundMini(current) },
+                    )
+                }
+
+                Spacer(Modifier.height(ThemeTokens.settingsGroupGapDp))
+                GroupLabel(stringResource(R.string.settings_group_grid))
+                SettingsCard {
+                    SettingsRow(
+                        icon = Icons.Filled.GridView,
+                        title = stringResource(R.string.settings_row_grid_size),
+                        value = "$gridLong × $gridShort",
+                        onClick = { gridSheet = true },
+                        testTag = "row_grid_size",
+                    )
+                }
+
+                Spacer(Modifier.height(ThemeTokens.settingsGroupGapDp))
+                GroupLabel(stringResource(R.string.settings_group_data))
+                SettingsCard {
+                    SettingsRow(
+                        icon = Icons.Filled.Upload,
+                        title = stringResource(R.string.settings_data_export),
+                        onClick = {
+                            if (!busy) {
+                                exportLauncher.launch(
+                                    "PartyPad-" +
+                                        LocalDateTime.now().format(EXPORT_NAME_FORMAT) +
+                                        ".ppad",
+                                )
+                            }
+                        },
+                        testTag = "row_export",
+                    )
+                    SettingsDivider()
+                    SettingsRow(
+                        icon = Icons.Filled.Download,
+                        title = stringResource(R.string.settings_data_import),
+                        onClick = {
+                            if (!busy) importLauncher.launch(arrayOf(BACKUP_MIME_ANY))
+                        },
+                        testTag = "row_import",
+                    )
+                }
+                val currentProgress = progress
+                if (currentProgress != null) {
+                    Spacer(Modifier.height(ThemeTokens.editorChipPadDp))
+                    LinearProgressIndicator(
+                        progress = { currentProgress.first.toFloat() / currentProgress.second.toFloat() },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(ThemeTokens.editorChipPadDp))
+                    Text(
+                        text = stringResource(R.string.settings_backup_exporting)
+                            .format(currentProgress.first, currentProgress.second),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                if (importing) {
+                    Spacer(Modifier.height(ThemeTokens.editorChipPadDp))
+                    Text(
+                        text = stringResource(R.string.settings_backup_importing),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                val currentMessage = message
+                if (currentMessage != null) {
+                    Spacer(Modifier.height(ThemeTokens.editorChipPadDp))
+                    Text(
+                        text = currentMessage,
+                        color = if (messageIsError) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                    )
+                }
+
+                Spacer(Modifier.height(ThemeTokens.settingsGroupGapDp))
+                GroupLabel(stringResource(R.string.settings_group_support))
+                SettingsCard {
+                    SettingsRow(
+                        icon = Icons.Filled.Mail,
+                        title = stringResource(R.string.settings_feedback),
+                        value = Tunables.feedbackEmail,
+                        onClick = { feedbackClick(context) },
+                        testTag = "row_feedback",
+                    )
+                    // DS4 §3: the in-app language row is API 33+ only (below it
+                    // the language is system-driven, 3.4.5).
+                    if (Build.VERSION.SDK_INT >= Tunables.apiAppLocaleSettings) {
+                        SettingsDivider()
+                        val locale = LocalConfiguration.current.locales[0]
+                        SettingsRow(
+                            icon = Icons.Filled.Language,
+                            title = stringResource(R.string.settings_language),
+                            value = locale.displayLanguage.ifBlank { locale.toLanguageTag() },
+                            onClick = {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_APP_LOCALE_SETTINGS,
+                                        Uri.fromParts("package", context.packageName, null),
+                                    ),
+                                )
+                            },
+                            testTag = "row_language",
+                        )
+                    }
+                    SettingsDivider()
+                    SettingsRow(
+                        icon = Icons.Filled.PrivacyTip,
+                        title = stringResource(R.string.settings_privacy),
+                        onClick = {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(Tunables.privacyPolicyUrl)),
+                            )
+                        },
+                        testTag = "row_privacy",
+                    )
+                    SettingsDivider()
+                    SettingsRow(
+                        icon = Icons.Filled.Description,
+                        title = stringResource(R.string.settings_licenses),
+                        onClick = { onNavigate(SettingsRoute.LIBRARIES) },
+                        testTag = "row_licenses",
+                    )
+                    // UX4 §3.1 / DS4 §3: the diagnostics rows — debug + preview
+                    // only; the hooks stay null in release, so the rows are
+                    // absent there (gate G6).
+                    DiagnosticsUiProvider.onShare?.let { onShare ->
+                        SettingsDivider()
+                        SettingsRow(
+                            icon = Icons.Filled.BugReport,
+                            title = stringResource(R.string.settings_diag),
+                            onClick = { onShare() },
+                            testTag = "row_diagnostics",
+                        )
+                    }
+                    DiagnosticsUiProvider.onCrash?.let { onCrash ->
+                        SettingsDivider()
+                        SettingsRow(
+                            icon = Icons.Filled.Warning,
+                            title = stringResource(R.string.settings_diag_crash),
+                            onClick = { onCrash() },
+                            testTag = "row_diagnostics_crash",
+                        )
+                    }
+                }
+
+                // WP4 §1.2: «Ориентация» debug section — debug build only, the hook
+                // stays null in preview/release (gate G6).
+                OrientationDebugUiProvider.section?.let { section ->
+                    Spacer(Modifier.height(ThemeTokens.settingsGroupGapDp))
+                    section()
+                }
+                Spacer(Modifier.height(ThemeTokens.settingsGroupGapDp))
+            }
+        }
+
+        if (themeSheet) {
+            ThemeSheet(
+                selected = themeMode,
+                onPick = { mode ->
+                    themeSheet = false
+                    scope.launch { settings.setThemeMode(mode.tag) }
+                },
+                onDismiss = { themeSheet = false },
+            )
+        }
+        if (gridSheet) {
+            GridSheet(
+                gridLong = gridLong,
+                gridShort = gridShort,
+                onLongMinus = {
                     // REL1 §1: a smaller grid moves the data tiles first.
                     requestGridShrink(
                         (gridLong - 1).coerceIn(Tunables.gridLongMin, Tunables.gridLongMax),
                         gridShort,
                     )
                 },
-                onPlus = {
+                onLongPlus = {
                     scope.launch {
-                        settings.setGridLong((gridLong + 1).coerceIn(Tunables.gridLongMin, Tunables.gridLongMax))
+                        settings.setGridLong(
+                            (gridLong + 1).coerceIn(Tunables.gridLongMin, Tunables.gridLongMax),
+                        )
                     }
                 },
-            )
-            StepperRow(
-                label = stringResource(R.string.settings_grid_short),
-                value = gridShort.toString(),
-                minusEnabled = gridShort > Tunables.gridShortMin,
-                plusEnabled = gridShort < Tunables.gridShortMax,
-                minusTag = "stepper_short_minus",
-                plusTag = "stepper_short_plus",
-                onMinus = {
-                    // REL1 §1: a smaller grid moves the data tiles first.
+                onShortMinus = {
                     requestGridShrink(
                         gridLong,
                         (gridShort - 1).coerceIn(Tunables.gridShortMin, Tunables.gridShortMax),
                     )
                 },
-                onPlus = {
+                onShortPlus = {
                     scope.launch {
-                        settings.setGridShort((gridShort + 1).coerceIn(Tunables.gridShortMin, Tunables.gridShortMax))
+                        settings.setGridShort(
+                            (gridShort + 1).coerceIn(Tunables.gridShortMin, Tunables.gridShortMax),
+                        )
                     }
                 },
+                onDismiss = { gridSheet = false },
             )
-            Spacer(Modifier.height(ThemeTokens.editorSectionGapDp))
-            // U1: «Тема» — System (default) / Light / Dark; applies immediately.
-            Text(
-                text = stringResource(R.string.settings_theme),
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(ThemeTokens.editorChipPadDp))
-            Row(horizontalArrangement = Arrangement.spacedBy(ThemeTokens.editorChipPadDp)) {
-                ThemeOption(
-                    label = stringResource(R.string.settings_theme_system),
-                    selected = themeMode == ThemeMode.SYSTEM,
-                    onClick = { scope.launch { settings.setThemeMode(ThemeMode.SYSTEM.tag) } },
-                )
-                ThemeOption(
-                    label = stringResource(R.string.settings_theme_light),
-                    selected = themeMode == ThemeMode.LIGHT,
-                    onClick = { scope.launch { settings.setThemeMode(ThemeMode.LIGHT.tag) } },
-                )
-                ThemeOption(
-                    label = stringResource(R.string.settings_theme_dark),
-                    selected = themeMode == ThemeMode.DARK,
-                    onClick = { scope.launch { settings.setThemeMode(ThemeMode.DARK.tag) } },
-                )
-            }
-            Spacer(Modifier.height(ThemeTokens.editorSectionGapDp))
-            // DS3 §2.4: «Фон экрана» — eight swatches, the picked one checked.
-            Text(
-                text = stringResource(R.string.settings_bg_title),
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(ThemeTokens.editorChipPadDp))
-            Column(
-                verticalArrangement = Arrangement.spacedBy(ThemeTokens.editorChipPadDp),
-            ) {
-                BackgroundChoice.ALL.chunked(ThemeTokens.settingsBgSwatchColumns).forEach { row ->
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(ThemeTokens.editorChipPadDp),
-                    ) {
-                        row.forEach { choice ->
-                            BackgroundSwatch(
-                                choice = choice,
-                                selected = bgChoice == choice,
-                                onClick = {
-                                    scope.launch { settings.setBgColor(choice.key) }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(ThemeTokens.editorSectionGapDp))
-            // 3.4.4 / 3.4.7 / 3.4.6: sub-routes and the external privacy link.
-            EntryRow(stringResource(R.string.settings_tips)) { onNavigate(SettingsRoute.TIPS) }
-            EntryRow(stringResource(R.string.settings_licenses)) { onNavigate(SettingsRoute.LIBRARIES) }
-            EntryRow(stringResource(R.string.settings_privacy)) {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Tunables.privacyPolicyUrl)))
-            }
-            Spacer(Modifier.height(ThemeTokens.editorSectionGapDp))
-            // UX3 §2.1: «Резервная копия» — .ppad export/import.
-            BackupSection(backup = container.ppadBackup)
-            // UX4 §3.1: «Диагностика» — debug + preview only; the hook stays
-            // null in release, so the section is absent there (gate G6).
-            DiagnosticsUiProvider.section?.let { section ->
-                Spacer(Modifier.height(ThemeTokens.editorSectionGapDp))
-                section()
-            }
-            // WP4 §1.2: «Ориентация» debug section — debug build only, the hook
-            // stays null in preview/release (gate G6).
-            OrientationDebugUiProvider.section?.let { section ->
-                Spacer(Modifier.height(ThemeTokens.editorSectionGapDp))
-                section()
-            }
-            Spacer(Modifier.height(ThemeTokens.editorSectionGapDp))
-            // 3.4.8: version.
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(R.string.settings_version),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = BuildConfig.VERSION_NAME,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
         }
 
         // REL1 §1.2: the shrink confirmation — «Отмена» keeps the size,
@@ -353,6 +526,43 @@ private fun SettingsMain(
                 },
             )
         }
+
+        // §2.3: the replace confirmation — the archive is applied only after
+        // «Заменить».
+        pendingImport?.let { uri ->
+            AlertDialog(
+                onDismissRequest = { pendingImport = null },
+                text = { Text(stringResource(R.string.settings_backup_confirm)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pendingImport = null
+                        importing = true
+                        scope.launch {
+                            message = null
+                            try {
+                                val rows = backup.importFrom(uri)
+                                message = res.getQuantityString(
+                                    R.plurals.settings_backup_import_result,
+                                    rows,
+                                    rows,
+                                )
+                                messageIsError = false
+                            } catch (e: PpadException) {
+                                message = errorTexts[e.kind]
+                                messageIsError = true
+                            } finally {
+                                importing = false
+                            }
+                        }
+                    }) { Text(stringResource(R.string.settings_backup_confirm_replace)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingImport = null }) {
+                        Text(stringResource(R.string.settings_backup_confirm_cancel))
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -361,6 +571,650 @@ internal data class GridShrinkRequest(
     val newLong: Int,
     val newShort: Int,
     val plan: GridShrinker.Plan,
+)
+
+// ---- DS4 §3 frame parts ---------------------------------------------------------
+
+/** The top bar: back arrow + bold title + the thin line under the bar. */
+@Composable
+private fun SettingsTopBar(title: String, onBack: () -> Unit) {
+    val palette = LocalPalette.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .height(ThemeTokens.settingsTopBarRowDp)
+                .padding(horizontal = ThemeTokens.screenPaddingDp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(ThemeTokens.iconButtonTouchDp)
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.settings_back),
+                    tint = palette.onSurface,
+                    modifier = Modifier.size(ThemeTokens.settingsTopBarBackDp),
+                )
+            }
+            Spacer(Modifier.width(ThemeTokens.settingsRowIconGapDp))
+            Text(
+                text = title,
+                color = palette.onSurface,
+                fontSize = ThemeTokens.settingsTopBarTitleSp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(ThemeTokens.settingsDividerHeightDp)
+                .background(palette.outlineVariant),
+        )
+    }
+}
+
+/** The info card: app icon in an accent circle, name + version, no transition. */
+@Composable
+private fun InfoCard() {
+    val palette = LocalPalette.current
+    val shape = RoundedCornerShape(ThemeTokens.settingsCardCornerDp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(palette.surfaceContainer)
+            .border(
+                width = ThemeTokens.settingsCardBorderDp,
+                color = palette.outlineVariant,
+                shape = shape,
+            )
+            .padding(ThemeTokens.settingsRowPadHdP),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(ThemeTokens.settingsInfoCircleDp)
+                .clip(CircleShape)
+                .background(palette.accent.copy(alpha = ThemeTokens.settingsInfoCircleAlpha)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                // The mipmap is an adaptive-icon XML, which painterResource
+                // rejects; the foreground vector is the glyph, the accent
+                // circle above plays the adaptive background.
+                painter = painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                modifier = Modifier.size(ThemeTokens.settingsInfoIconDp),
+            )
+        }
+        Spacer(Modifier.width(ThemeTokens.settingsRowIconGapDp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.app_name),
+                color = palette.onSurface,
+                fontSize = ThemeTokens.settingsInfoTitleSp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = stringResource(R.string.settings_version_line, BuildConfig.VERSION_NAME),
+                color = palette.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+/** The uppercase muted group label above a card (DS4 §3: the sample's caps). */
+@Composable
+private fun GroupLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        color = LocalPalette.current.onSurfaceVariant,
+        fontSize = ThemeTokens.settingsGroupLabelSp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(
+            start = ThemeTokens.settingsRowPadHdP,
+            bottom = ThemeTokens.settingsGroupLabelGapDp,
+        ),
+    )
+}
+
+/** The 16 dp card: surfaceContainer fill + 1 dp outlineVariant border. */
+@Composable
+private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
+    val palette = LocalPalette.current
+    val shape = RoundedCornerShape(ThemeTokens.settingsCardCornerDp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(palette.surfaceContainer)
+            .border(
+                width = ThemeTokens.settingsCardBorderDp,
+                color = palette.outlineVariant,
+                shape = shape,
+            ),
+        content = content,
+    )
+}
+
+/**
+ * One 56 dp settings row: 24 dp icon left, the title, the muted value and/or
+ * the chevron right (DS4 §3). [content] draws a custom right-side widget
+ * (the background miniature); the chevron always follows it.
+ */
+@Composable
+private fun SettingsRow(
+    icon: ImageVector,
+    title: String,
+    value: String? = null,
+    onClick: () -> Unit,
+    testTag: String,
+    content: (@Composable RowScope.() -> Unit)? = null,
+) {
+    val palette = LocalPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(ThemeTokens.settingsRowHeightDp)
+            .testTag(testTag)
+            .clickable(onClick = onClick)
+            .padding(horizontal = ThemeTokens.settingsRowPadHdP),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = palette.onSurfaceVariant,
+            modifier = Modifier.size(ThemeTokens.settingsRowIconDp),
+        )
+        Spacer(Modifier.width(ThemeTokens.settingsRowIconGapDp))
+        Text(
+            text = title,
+            color = palette.onSurface,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        content?.invoke(this)
+        value?.let {
+            Text(
+                text = it,
+                color = palette.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.width(ThemeTokens.settingsRowIconGapDp))
+        }
+        Icon(
+            imageVector = Icons.Filled.ChevronRight,
+            contentDescription = null,
+            tint = palette.onSurfaceVariant,
+            modifier = Modifier.size(ThemeTokens.settingsChevronDp),
+        )
+    }
+}
+
+/** The divider between rows, indented to the text start (DS4 §3). */
+@Composable
+private fun SettingsDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = ThemeTokens.settingsRowPadHdP +
+                    ThemeTokens.settingsRowIconDp +
+                    ThemeTokens.settingsRowIconGapDp,
+            )
+            .height(ThemeTokens.settingsDividerHeightDp)
+            .background(LocalPalette.current.outlineVariant),
+    )
+}
+
+/** The theme name shown on the «Тема» row value (DS4 §3). */
+@Composable
+private fun themeName(mode: ThemeMode): String = stringResource(
+    when (mode) {
+        ThemeMode.SYSTEM -> R.string.settings_theme_system
+        ThemeMode.LIGHT -> R.string.settings_theme_light
+        ThemeMode.DARK -> R.string.settings_theme_dark
+    },
+)
+
+/** The 24 dp miniature of the picked background on the «Фон экрана» row. */
+@Composable
+private fun BackgroundMini(bg: AppBackground) {
+    val palette = LocalPalette.current
+    val res = bg.imageRes()
+    if (res != null) {
+        AsyncImage(
+            model = res,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(ThemeTokens.settingsBgMiniDp)
+                .clip(RoundedCornerShape(ThemeTokens.settingsBgMiniCornerDp))
+                .border(
+                    width = ThemeTokens.settingsBgSwatchBorderDp,
+                    color = palette.outlineVariant,
+                    shape = RoundedCornerShape(ThemeTokens.settingsBgMiniCornerDp),
+                ),
+        )
+    } else {
+        val (top, bottom) = (bg as AppBackground.Color).choice.backgroundPair(palette)
+        Box(
+            modifier = Modifier
+                .size(ThemeTokens.settingsBgMiniDp)
+                .clip(CircleShape)
+                .background(Brush.verticalGradient(listOf(top, bottom)))
+                .border(
+                    width = ThemeTokens.settingsBgSwatchBorderDp,
+                    color = palette.onSurface.copy(alpha = ThemeTokens.settingsBgBorderAlpha),
+                    shape = CircleShape,
+                ),
+        )
+    }
+    Spacer(Modifier.width(ThemeTokens.settingsRowIconGapDp))
+}
+
+// ---- DS4 §3 sheets ---------------------------------------------------------------
+
+/** The theme bottom sheet: three options, the picked one checked (DS4 §3). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemeSheet(
+    selected: ThemeMode,
+    onPick: (ThemeMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = ThemeTokens.screenPaddingDp,
+            ),
+        ) {
+            ThemeMode.entries.forEach { mode ->
+                ThemeOptionRow(
+                    label = stringResource(
+                        when (mode) {
+                            ThemeMode.SYSTEM -> R.string.settings_theme_system
+                            ThemeMode.LIGHT -> R.string.settings_theme_light
+                            ThemeMode.DARK -> R.string.settings_theme_dark
+                        },
+                    ),
+                    selected = mode == selected,
+                    onClick = { onPick(mode) },
+                )
+            }
+            Spacer(Modifier.height(ThemeTokens.screenPaddingDp))
+        }
+    }
+}
+
+@Composable
+private fun ThemeOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(ThemeTokens.settingsRowHeightDp)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            color = if (selected) palette.accent else palette.onSurface,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                tint = palette.accent,
+                modifier = Modifier.size(ThemeTokens.settingsRowIconDp),
+            )
+        }
+    }
+}
+
+/** The grid-size bottom sheet: the two steppers with their REL1 shrink flow. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GridSheet(
+    gridLong: Int,
+    gridShort: Int,
+    onLongMinus: () -> Unit,
+    onLongPlus: () -> Unit,
+    onShortMinus: () -> Unit,
+    onShortPlus: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = ThemeTokens.screenPaddingDp,
+                ),
+        ) {
+            StepperRow(
+                label = stringResource(R.string.settings_grid_long),
+                value = gridLong.toString(),
+                minusEnabled = gridLong > Tunables.gridLongMin,
+                plusEnabled = gridLong < Tunables.gridLongMax,
+                minusTag = "stepper_long_minus",
+                plusTag = "stepper_long_plus",
+                onMinus = onLongMinus,
+                onPlus = onLongPlus,
+            )
+            StepperRow(
+                label = stringResource(R.string.settings_grid_short),
+                value = gridShort.toString(),
+                minusEnabled = gridShort > Tunables.gridShortMin,
+                plusEnabled = gridShort < Tunables.gridShortMax,
+                minusTag = "stepper_short_minus",
+                plusTag = "stepper_short_plus",
+                onMinus = onShortMinus,
+                onPlus = onShortPlus,
+            )
+            Spacer(Modifier.height(ThemeTokens.screenPaddingDp))
+        }
+    }
+}
+
+/** Label + `−` + value + `+` on one row; the buttons dim when clamped at a bound. */
+@Composable
+private fun StepperRow(
+    label: String,
+    value: String,
+    minusEnabled: Boolean,
+    plusEnabled: Boolean,
+    minusTag: String,
+    plusTag: String,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        StepButton(stringResource(R.string.settings_step_minus), minusEnabled, minusTag, onMinus)
+        Spacer(Modifier.width(ThemeTokens.editorChipPadDp))
+        Text(text = value, color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.width(ThemeTokens.editorChipPadDp))
+        StepButton(stringResource(R.string.settings_step_plus), plusEnabled, plusTag, onPlus)
+    }
+}
+
+@Composable
+private fun StepButton(text: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    Text(
+        text = text,
+        color = if (enabled) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        modifier = Modifier
+            .testTag(tag)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(ThemeTokens.settingsButtonPaddingDp),
+    )
+}
+
+// ---- Background picker (DS4 §4.2) ------------------------------------------------
+
+/**
+ * The background screen: two sections — «Цвет» (the eight DS3 §2.4 swatches)
+ * and «Изображение» (the five owner pictures as screen-proportion thumbnails);
+ * the picked item carries the accent check / border and applies immediately.
+ */
+@Composable
+private fun BackgroundPickerScreen(
+    container: AppContainer,
+    onBack: () -> Unit,
+) {
+    val settings = container.settings
+    val scope = rememberCoroutineScope()
+    val bgKey by settings.bgColor.collectAsState(initial = null)
+    val current = AppBackground.fromKey(bgKey)
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            SettingsTopBar(stringResource(R.string.settings_bg_title), onBack)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ThemeTokens.screenPaddingDp),
+            ) {
+                Spacer(Modifier.height(ThemeTokens.settingsInfoTopGapDp))
+                GroupLabel(stringResource(R.string.settings_bg_section_color))
+                SettingsCard {
+                    Column(
+                        modifier = Modifier.padding(ThemeTokens.settingsRowPadHdP),
+                        verticalArrangement = Arrangement.spacedBy(
+                            ThemeTokens.editorChipPadDp,
+                        ),
+                    ) {
+                        BackgroundChoice.ALL.chunked(ThemeTokens.settingsBgSwatchColumns)
+                            .forEach { row ->
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(
+                                        ThemeTokens.editorChipPadDp,
+                                    ),
+                                ) {
+                                    row.forEach { choice ->
+                                        BackgroundSwatch(
+                                            choice = choice,
+                                            selected = current == AppBackground.Color(choice),
+                                            onClick = {
+                                                scope.launch {
+                                                    settings.setBgColor(
+                                                        AppBackground.Color(choice).key,
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                    }
+                }
+                Spacer(Modifier.height(ThemeTokens.settingsGroupGapDp))
+                GroupLabel(stringResource(R.string.settings_bg_section_image))
+                SettingsCard {
+                    Row(
+                        modifier = Modifier.padding(ThemeTokens.settingsRowPadHdP),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            ThemeTokens.editorNudgePairGapDp,
+                        ),
+                    ) {
+                        for (index in 1..AppBackground.imageCount) {
+                            BackgroundThumb(
+                                index = index,
+                                selected = current == AppBackground.Image(index),
+                                onClick = {
+                                    scope.launch {
+                                        settings.setBgColor(AppBackground.Image(index).key)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(ThemeTokens.settingsGroupGapDp))
+            }
+        }
+    }
+}
+
+/**
+ * One image-background thumbnail: the picture at screen proportion, 8 dp
+ * corners; the picked one gets the accent border and the check circle
+ * (DS4 §4.2).
+ */
+@Composable
+private fun BackgroundThumb(
+    index: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalPalette.current
+    val cdText = stringResource(bgImageCdRes(index))
+    Box(
+        modifier = modifier
+            .testTag("sw_bg_image_$index")
+            .aspectRatio(ThemeTokens.settingsBgThumbAspect)
+            .clip(RoundedCornerShape(ThemeTokens.settingsBgThumbCornerDp))
+            .border(
+                width = if (selected) {
+                    ThemeTokens.settingsBgSelectedBorderDp
+                } else {
+                    ThemeTokens.settingsBgSwatchBorderDp
+                },
+                color = if (selected) palette.accent else palette.outlineVariant,
+                shape = RoundedCornerShape(ThemeTokens.settingsBgThumbCornerDp),
+            )
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = cdText
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            model = AppBackground.drawableRes(index),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(ThemeTokens.settingsBgThumbCheckCircleDp)
+                    .clip(CircleShape)
+                    .background(palette.accent),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = palette.accentOn,
+                    modifier = Modifier.size(ThemeTokens.settingsBgThumbCheckIconDp),
+                )
+            }
+        }
+    }
+}
+
+/** Content-description resources of the five image backgrounds, 1-based (gate
+ *  G1 keeps the indices out of literals — the list is indexed, not matched). */
+private val BG_IMAGE_CDS = listOf(
+    R.string.settings_bg_cd_image_1,
+    R.string.settings_bg_cd_image_2,
+    R.string.settings_bg_cd_image_3,
+    R.string.settings_bg_cd_image_4,
+    R.string.settings_bg_cd_image_5,
+)
+
+/** Content-description resource of one image background (DS4 §4.2). */
+private fun bgImageCdRes(index: Int): Int = BG_IMAGE_CDS[index - 1]
+
+/**
+ * One [BackgroundChoice] swatch (DS3 §2.4): a clipped circle painted with the
+ * resolved pair (auto shows the theme gradient), a thin border so light
+ * swatches stay visible on a light screen, and the check mark on the picked
+ * one, tinted by contrast against the swatch itself.
+ */
+@Composable
+private fun BackgroundSwatch(
+    choice: BackgroundChoice,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = LocalPalette.current
+    val (top, bottom) = choice.backgroundPair(palette)
+    val cdText = stringResource(cdRes(choice))
+    Box(
+        modifier = Modifier
+            .testTag("sw_bg_" + choice.key)
+            .size(ThemeTokens.settingsBgSwatchDp)
+            .clip(CircleShape)
+            .background(Brush.verticalGradient(listOf(top, bottom)))
+            .border(
+                width = ThemeTokens.settingsBgSwatchBorderDp,
+                color = if (selected) {
+                    palette.accent
+                } else {
+                    palette.onSurface.copy(alpha = ThemeTokens.settingsBgBorderAlpha)
+                },
+                shape = CircleShape,
+            )
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = cdText
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                tint = choice.foreground(top, bottom, Color.Black),
+                modifier = Modifier.size(ThemeTokens.settingsBgCheckDp),
+            )
+        }
+    }
+}
+
+/** Content-description resource of one [BackgroundChoice] (DS3 §2.4). */
+private fun cdRes(choice: BackgroundChoice): Int = when (choice) {
+    BackgroundChoice.AUTO -> R.string.settings_bg_cd_auto
+    BackgroundChoice.WHITE -> R.string.settings_bg_cd_white
+    BackgroundChoice.SAND -> R.string.settings_bg_cd_sand
+    BackgroundChoice.SKY -> R.string.settings_bg_cd_sky
+    BackgroundChoice.GRAPHITE -> R.string.settings_bg_cd_graphite
+    BackgroundChoice.NAVY -> R.string.settings_bg_cd_navy
+    BackgroundChoice.PLUM -> R.string.settings_bg_cd_plum
+    BackgroundChoice.BLACK -> R.string.settings_bg_cd_black
+}
+
+// ---- Backup .ppad helpers (UX3 §2) ------------------------------------------------
+
+/** §2.2: the export document MIME and the suggested-name date format. */
+private const val BACKUP_MIME = "application/octet-stream"
+private const val BACKUP_MIME_ANY = "*/*"
+private val EXPORT_NAME_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")
+
+/**
+ * The typed `.ppad` rejection texts (UX3 §2.3 / REL1 §1.2), captured once per
+ * composition — stringResource is composable-only, and the map is read from
+ * inside coroutines below.
+ */
+@Composable
+private fun ppadErrorTexts(): Map<PpadErrorKind, String> = mapOf(
+    PpadErrorKind.INVALID_ARCHIVE to stringResource(R.string.settings_backup_error_invalid),
+    PpadErrorKind.NEWER_VERSION to stringResource(R.string.settings_backup_error_newer),
+    PpadErrorKind.TOO_LARGE to stringResource(R.string.settings_backup_error_too_large),
+    PpadErrorKind.IO_FAILED to stringResource(R.string.settings_backup_error_io),
 )
 
 /**
@@ -433,260 +1287,6 @@ internal fun GridShrinkConfirmDialog(
     )
 }
 
-// ---- Backup .ppad (UX3 §2.1) ---------------------------------------------------
-
-/** §2.2: the export document MIME and the suggested-name date format. */
-private const val BACKUP_MIME = "application/octet-stream"
-private const val BACKUP_MIME_ANY = "*/*"
-private val EXPORT_NAME_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")
-
-/**
- * The typed `.ppad` rejection texts (UX3 §2.3 / REL1 §1.2), captured once per
- * composition — stringResource is composable-only, and the map is read from
- * inside coroutines below.
- */
-@Composable
-private fun ppadErrorTexts(): Map<PpadErrorKind, String> = mapOf(
-    PpadErrorKind.INVALID_ARCHIVE to stringResource(R.string.settings_backup_error_invalid),
-    PpadErrorKind.NEWER_VERSION to stringResource(R.string.settings_backup_error_newer),
-    PpadErrorKind.TOO_LARGE to stringResource(R.string.settings_backup_error_too_large),
-    PpadErrorKind.IO_FAILED to stringResource(R.string.settings_backup_error_io),
-)
-
-/**
- * The «Резервная копия» section (UX3 §2): export writes one `.ppad` document
- * (ACTION_CREATE_DOCUMENT in a coroutine with a progress indicator, §2.2);
- * import asks for a document (ACTION_OPEN_DOCUMENT), confirms «Текущие плитки
- * и настройки будут заменены» and only then applies the archive (§2.3). The
- * result and every typed rejection ([PpadErrorKind]) land in [message]; the
- * action labels dim while an operation is in flight.
- */
-@Composable
-private fun BackupSection(backup: PpadBackup) {
-    val scope = rememberCoroutineScope()
-    // null = idle; a pair = export in flight (tiles done of tiles total).
-    var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    var importing by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var messageIsError by remember { mutableStateOf(false) }
-    var pendingImport by remember { mutableStateOf<Uri?>(null) }
-    val busy = progress != null || importing
-
-    // Captured outside the coroutines below: stringResource is composable-only.
-    // UX4 §4.1: the result lines are plurals — quantity picked from the count.
-    // LocalResources (not LocalContext.resources) is configuration-aware: a
-    // locale change recomposes the holder instead of leaving a stale Resources.
-    val res = LocalResources.current
-    val errorTexts = ppadErrorTexts()
-
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(BACKUP_MIME),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            message = null
-            progress = 0 to Tunables.totalTiles
-            try {
-                val outcome = backup.exportTo(uri) { done, total -> progress = done to total }
-                message = res.getQuantityString(
-                    R.plurals.settings_backup_export_result,
-                    outcome.exportedTiles,
-                    outcome.exportedTiles,
-                    outcome.missingTracks,
-                )
-                messageIsError = false
-            } catch (e: PpadException) {
-                message = errorTexts[e.kind]
-                messageIsError = true
-            } finally {
-                progress = null
-            }
-        }
-    }
-    val importLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) pendingImport = uri
-    }
-
-    Column {
-        Text(
-            text = stringResource(R.string.settings_backup),
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(Modifier.height(ThemeTokens.editorChipPadDp))
-        Row(horizontalArrangement = Arrangement.spacedBy(ThemeTokens.editorChipPadDp)) {
-            BackupAction(
-                label = stringResource(R.string.settings_backup_export),
-                enabled = !busy,
-                onClick = {
-                    exportLauncher.launch(
-                        "PartyPad-" + LocalDateTime.now().format(EXPORT_NAME_FORMAT) + ".ppad",
-                    )
-                },
-            )
-            BackupAction(
-                label = stringResource(R.string.settings_backup_import),
-                enabled = !busy,
-                onClick = { importLauncher.launch(arrayOf(BACKUP_MIME_ANY)) },
-            )
-        }
-        val current = progress
-        if (current != null) {
-            Spacer(Modifier.height(ThemeTokens.editorChipPadDp))
-            LinearProgressIndicator(
-                progress = { current.first.toFloat() / current.second.toFloat() },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(ThemeTokens.editorChipPadDp))
-            Text(
-                text = stringResource(R.string.settings_backup_exporting).format(current.first, current.second),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        if (importing) {
-            Spacer(Modifier.height(ThemeTokens.editorChipPadDp))
-            Text(
-                text = stringResource(R.string.settings_backup_importing),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        val currentMessage = message
-        if (currentMessage != null) {
-            Spacer(Modifier.height(ThemeTokens.editorChipPadDp))
-            Text(
-                text = currentMessage,
-                color = if (messageIsError) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
-            )
-        }
-    }
-
-    // §2.3: the replace confirmation — the archive is applied only after «Заменить».
-    pendingImport?.let { uri ->
-        AlertDialog(
-            onDismissRequest = { pendingImport = null },
-            text = { Text(stringResource(R.string.settings_backup_confirm)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingImport = null
-                    importing = true
-                    scope.launch {
-                        message = null
-                        try {
-                            val rows = backup.importFrom(uri)
-                            message = res.getQuantityString(R.plurals.settings_backup_import_result, rows, rows)
-                            messageIsError = false
-                        } catch (e: PpadException) {
-                            message = errorTexts[e.kind]
-                            messageIsError = true
-                        } finally {
-                            importing = false
-                        }
-                    }
-                }) { Text(stringResource(R.string.settings_backup_confirm_replace)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingImport = null }) {
-                    Text(stringResource(R.string.settings_backup_confirm_cancel))
-                }
-            },
-        )
-    }
-}
-
-/** §2.1 action label; dims (and stops taking clicks) while an operation runs. */
-@Composable
-private fun BackupAction(label: String, enabled: Boolean, onClick: () -> Unit) {
-    Text(
-        text = label,
-        color = if (enabled) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
-        modifier = Modifier
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(ThemeTokens.settingsButtonPaddingDp),
-    )
-}
-
-// ---- Tips sub-route (3.4.4) ---------------------------------------------------
-
-/**
- * The three consumable tips (prices come from ProductDetails, never hardcoded).
- * When Play Billing cannot serve this install (sideload, no Play, no account,
- * items gone — T-P7-4) the rows stay visible but disabled with an explanation.
- */
-@Composable
-private fun TipsScreen(repository: TipsRepository, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val activity = context as? Activity
-    val state by repository.state.collectAsState()
-    LaunchedEffect(Unit) { repository.connect() }
-
-    val productsReady = state.connected && state.products.isNotEmpty()
-    val outcomeMessage = when (state.outcome) {
-        TipsOutcome.SUCCESS -> stringResource(R.string.settings_tips_thanks)
-        TipsOutcome.ITEM_PROBLEM -> stringResource(R.string.settings_tips_item_problem)
-        TipsOutcome.FATAL_ERROR -> stringResource(R.string.settings_tips_error)
-        // CANCELED stays idle (no message); UNAVAILABLE is covered by the banner.
-        TipsOutcome.CANCELED, TipsOutcome.UNAVAILABLE, null -> null
-    }
-    val tipNames = listOf(
-        stringResource(R.string.settings_tip_small),
-        stringResource(R.string.settings_tip_medium),
-        stringResource(R.string.settings_tip_large),
-    )
-
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(ThemeTokens.screenPaddingDp)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            SettingsHeader(stringResource(R.string.settings_tips), onBack)
-            Spacer(Modifier.height(ThemeTokens.editorSectionGapDp))
-            if (!productsReady) {
-                Text(
-                    text = stringResource(R.string.settings_tips_unavailable),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(ThemeTokens.editorChipPadDp))
-            }
-            outcomeMessage?.let {
-                Text(text = it, color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(ThemeTokens.editorChipPadDp))
-            }
-            // U1 item 3 (addendum UX1, owner decision 2026-12-05): when billing
-            // cannot serve this install, show ONLY the explanation — the «— —»
-            // disabled rows are gone (e2e T-P7-4 updated to expect 0 rows).
-            if (productsReady) {
-                Tunables.tipProductIds.forEachIndexed { index, productId ->
-                    val product = state.products.firstOrNull { it.productId == productId }
-                    val price = product?.priceLabel?.takeIf { it.isNotBlank() }
-                        ?: stringResource(R.string.settings_tip_no_price)
-                    val enabled = activity != null
-                    Text(
-                        text = stringResource(R.string.settings_tip_row, tipNames[index], price),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                activity?.let { repository.purchase(it, productId) }
-                            }
-                            .padding(vertical = ThemeTokens.settingsButtonPaddingDp),
-                    )
-                }
-            }
-        }
-    }
-}
-
 // ---- Licenses sub-route (3.4.7) ------------------------------------------------
 
 /** AboutLibraries M3 list over the plugin-generated `R.raw.aboutlibraries`. */
@@ -697,14 +1297,12 @@ private fun LibrariesScreen(onBack: () -> Unit) {
     val palette = LocalPalette.current
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.padding(ThemeTokens.screenPaddingDp)) {
-                SettingsHeader(stringResource(R.string.settings_licenses), onBack)
-            }
+            SettingsTopBar(stringResource(R.string.settings_licenses), onBack)
             if (libs == null) {
                 Text(
                     text = stringResource(R.string.settings_licenses_loading),
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = ThemeTokens.screenPaddingDp),
+                    modifier = Modifier.padding(ThemeTokens.screenPaddingDp),
                 )
             } else {
                 LibrariesContainer(
@@ -724,150 +1322,4 @@ private fun LibrariesScreen(onBack: () -> Unit) {
             }
         }
     }
-}
-
-// ---- Shared controls ------------------------------------------------------------
-
-@Composable
-private fun SettingsHeader(title: String, onBack: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.settings_back),
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(ThemeTokens.settingsButtonSizeDp),
-            )
-        }
-        Spacer(Modifier.width(ThemeTokens.settingsButtonPaddingDp))
-        Text(text = title, color = MaterialTheme.colorScheme.onSurface)
-    }
-}
-
-/** Label + `−` + value + `+` on one row; the buttons dim when clamped at a bound. */
-@Composable
-private fun StepperRow(
-    label: String,
-    value: String,
-    minusEnabled: Boolean,
-    plusEnabled: Boolean,
-    minusTag: String,
-    plusTag: String,
-    onMinus: () -> Unit,
-    onPlus: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f),
-        )
-        StepButton(stringResource(R.string.settings_step_minus), minusEnabled, minusTag, onMinus)
-        Spacer(Modifier.width(ThemeTokens.editorChipPadDp))
-        Text(text = value, color = MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.width(ThemeTokens.editorChipPadDp))
-        StepButton(stringResource(R.string.settings_step_plus), plusEnabled, plusTag, onPlus)
-    }
-}
-
-@Composable
-private fun StepButton(text: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
-    Text(
-        text = text,
-        color = if (enabled) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
-        modifier = Modifier
-            .testTag(tag)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(ThemeTokens.settingsButtonPaddingDp),
-    )
-}
-
-@Composable
-private fun EntryRow(label: String, onClick: () -> Unit) {
-    Text(
-        text = label,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = ThemeTokens.settingsButtonPaddingDp),
-    )
-}
-
-@Composable
-private fun ThemeOption(label: String, selected: Boolean, onClick: () -> Unit) {
-    Text(
-        text = label,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
-        modifier = Modifier
-            .clickable(onClick = onClick)
-            .padding(ThemeTokens.settingsButtonPaddingDp),
-    )
-}
-/**
- * One [BackgroundChoice] swatch (DS3 §2.4): a clipped circle painted with the
- * resolved pair (auto shows the theme gradient), a thin border so light
- * swatches stay visible on a light screen, and the check mark on the picked
- * one, tinted by contrast against the swatch itself.
- */
-@Composable
-private fun BackgroundSwatch(
-    choice: BackgroundChoice,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val palette = LocalPalette.current
-    val (top, bottom) = choice.backgroundPair(palette)
-    val cdText = stringResource(cdRes(choice))
-    Box(
-        modifier = Modifier
-            .testTag("sw_bg_" + choice.key)
-            .size(ThemeTokens.settingsBgSwatchDp)
-            .clip(CircleShape)
-            .background(Brush.verticalGradient(listOf(top, bottom)))
-            .border(
-                width = ThemeTokens.settingsBgSwatchBorderDp,
-                color = MaterialTheme.colorScheme.onSurface.copy(
-                    alpha = ThemeTokens.settingsBgBorderAlpha,
-                ),
-                shape = CircleShape,
-            )
-            .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = cdText
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) {
-            Icon(
-                imageVector = Icons.Filled.Check,
-                contentDescription = null,
-                tint = choice.foreground(top, bottom, androidx.compose.ui.graphics.Color.Black),
-                modifier = Modifier.size(ThemeTokens.settingsBgCheckDp),
-            )
-        }
-    }
-}
-
-/** Content-description resource of one [BackgroundChoice] (DS3 §2.4). */
-private fun cdRes(choice: BackgroundChoice): Int = when (choice) {
-    BackgroundChoice.AUTO -> R.string.settings_bg_cd_auto
-    BackgroundChoice.WHITE -> R.string.settings_bg_cd_white
-    BackgroundChoice.SAND -> R.string.settings_bg_cd_sand
-    BackgroundChoice.SKY -> R.string.settings_bg_cd_sky
-    BackgroundChoice.GRAPHITE -> R.string.settings_bg_cd_graphite
-    BackgroundChoice.NAVY -> R.string.settings_bg_cd_navy
-    BackgroundChoice.PLUM -> R.string.settings_bg_cd_plum
-    BackgroundChoice.BLACK -> R.string.settings_bg_cd_black
 }

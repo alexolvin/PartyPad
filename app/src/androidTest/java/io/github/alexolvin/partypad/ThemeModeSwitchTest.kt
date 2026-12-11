@@ -70,16 +70,15 @@ class ThemeModeSwitchTest {
 
     /**
      * Bare palette background at the vertical gutter between the two tile
-     * columns, row-1 height (84% width, 1/12 height). The old gear lane above
-     * the grid was removed by UX4 §1.2 and the instrumented screenshot carries
-     * no status bar, so the previous (width/20, height/30) point landed on the
-     * tile-1 top-left bevel and voted light in both palettes (deterministic
-     * FAIL at combo #1, run-20261208T182448Z-de71; probe run-20261208T192349Z-5cc9:
-     * gutter reads #1C1B1F dark / #FFFBFE light, stable at y=200..600).
-     * Dark and light backgrounds are far apart — a nearest-colour vote decides.
+     * columns (50% width), mid-grid height. DS4 §2 made the grid full-screen:
+     * the old (84%, 1/12) point now lands inside the right-column tile, and
+     * the instrumented screenshot carries no status bar, so the gutter at the
+     * column seam is the stable bare-background probe (the seam spans the
+     * whole grid height at any L×S with S=2). Dark and light backgrounds are
+     * far apart — a nearest-colour vote decides.
      */
     private fun isDarkBackground(bmp: Bitmap): Boolean {
-        val px = bmp.getPixel(bmp.width * 84 / 100, bmp.height / 12)
+        val px = bmp.getPixel(bmp.width / 2, bmp.height * 3 / 10)
         val dark = 0xFF1C1B1F.toInt()
         val light = 0xFFFFFBFE.toInt()
         fun dist(c: Int, t: Int): Int {

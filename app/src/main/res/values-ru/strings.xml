@@ -5,7 +5,7 @@
     <string name="no_photo">Нет фото</string>
     <string name="settings_title">Настройки</string>
 
-    <!-- Settings (3.4): grid size, tips, legal -->
+    <!-- Settings (3.4 / DS4 §3): размер сетки, фон, правовое -->
     <string name="settings_back">Назад</string>
     <string name="settings_grid_long">Длинная сторона</string>
     <string name="settings_grid_short">Короткая сторона</string>
@@ -25,16 +25,6 @@
     <string name="settings_theme_system">Системная</string>
     <string name="settings_theme_light">Светлая</string>
     <string name="settings_theme_dark">Тёмная</string>
-    <string name="settings_tips">Поддержать разработчика</string>
-    <string name="settings_tips_unavailable">Покупки сейчас недоступны</string>
-    <string name="settings_tips_thanks">Спасибо за поддержку!</string>
-    <string name="settings_tips_item_problem">Этот вариант уже куплен или недоступен</string>
-    <string name="settings_tips_error">Не удалось купить, попробуйте ещё раз</string>
-    <string name="settings_tip_row">%1$s — %2$s</string>
-    <string name="settings_tip_small">Небольшой чай</string>
-    <string name="settings_tip_medium">Средний чай</string>
-    <string name="settings_tip_large">Большой чай</string>
-    <string name="settings_tip_no_price">—</string>
     <string name="settings_privacy">Политика конфиденциальности</string>
     <string name="settings_licenses">Лицензии открытого ПО</string>
     <string name="settings_licenses_loading">Загрузка…</string>
@@ -126,7 +116,6 @@
     <string name="editor_gain_value">%1$+.1f dB</string>
     <string name="editor_gain_value_zero">0 dB</string>
     <string name="main_title">Party Pad</string>
-    <string name="ad_stub">AdMob</string>
     <string name="tile_stop_button">Остановить</string>
     <string name="editor_browse">Выбрать</string>
     <!-- DS2 §3.8: ряд воспроизведения — contentDescription + подсказка по долгому нажатию -->
@@ -152,4 +141,29 @@
     <string name="settings_bg_cd_navy">Тёмно-синий</string>
     <string name="settings_bg_cd_plum">Сливовый</string>
     <string name="settings_bg_cd_black">Чёрный</string>
+
+    <!-- DS4 §3/§4/§5: new settings design, backgrounds, feedback -->
+    <string name="settings_group_appearance">Оформление</string>
+    <string name="settings_group_grid">Сетка</string>
+    <string name="settings_group_data">Данные</string>
+    <string name="settings_group_support">Поддержка</string>
+    <string name="settings_feedback">Написать разработчику</string>
+    <string name="settings_feedback_copied">Адрес скопирован: %1$s</string>
+    <string name="settings_language">Язык</string>
+    <string name="settings_version_line">Версия %1$s</string>
+    <string name="settings_row_grid_size">Размер сетки</string>
+    <string name="settings_diag">Диагностика</string>
+    <string name="settings_diag_crash">Тест падения (журнал)</string>
+    <string name="settings_bg_section_color">Цвет</string>
+    <string name="settings_bg_section_image">Изображение</string>
+    <string name="settings_bg_cd_image_1">Фон 1</string>
+    <string name="settings_bg_cd_image_2">Фон 2</string>
+    <string name="settings_bg_cd_image_3">Фон 3</string>
+    <string name="settings_bg_cd_image_4">Фон 4</string>
+    <string name="settings_bg_cd_image_5">Фон 5</string>
+    <string name="settings_data_export">Экспорт настроек</string>
+    <string name="settings_data_import">Импорт настроек</string>
+    <string name="editor_feedback_link">Сообщить об ошибке или предложить улучшение</string>
+    <string name="feedback_subject">PartyPad %1$s — отзыв</string>
+    <string name="feedback_body">Версия приложения: %1$s\nAndroid: %2$s\nУстройство: %3$s\nЯзык: %4$s\n\n</string>
 </resources>

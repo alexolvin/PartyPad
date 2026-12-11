@@ -25,7 +25,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import io.github.alexolvin.partypad.config.BackgroundChoice
 import io.github.alexolvin.partypad.config.ThemeMode
 import io.github.alexolvin.partypad.config.Tunables
 import io.github.alexolvin.partypad.Diagnostics
@@ -358,7 +357,7 @@ private fun MainContent(
             unavailableIds = unavailableIds.value,
             photoImporter = container.photoImporter,
             playback = playback,
-            bgChoice = BackgroundChoice.fromKey(bgColorTag),
+            bgKey = bgColorTag,
             onSettingsClick = { showSettings = true },
             onTileTap = onTileTap,
             onTileLongTap = onTileLongTap,

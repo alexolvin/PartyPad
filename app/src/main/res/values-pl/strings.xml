@@ -23,16 +23,6 @@
     <string name="settings_theme_system">Systemowy</string>
     <string name="settings_theme_light">Jasny</string>
     <string name="settings_theme_dark">Ciemny</string>
-    <string name="settings_tips">Wspierać dewelopera</string>
-    <string name="settings_tips_unavailable">Zakupy są obecnie niedostępne</string>
-    <string name="settings_tips_thanks">Dziękujemy za wsparcie!</string>
-    <string name="settings_tips_item_problem">Ta opcja jest już kupiona lub niedostępna</string>
-    <string name="settings_tips_error">Zakup nie powiódł się, spróbuj ponownie</string>
-    <string name="settings_tip_row">%1$s — %2$s</string>
-    <string name="settings_tip_small">Napiwek mały</string>
-    <string name="settings_tip_medium">Napiwek średni</string>
-    <string name="settings_tip_large">Napiwek duży</string>
-    <string name="settings_tip_no_price">—</string>
     <string name="settings_privacy">Polityka prywatności</string>
     <string name="settings_licenses">Licencje open source</string>
     <string name="settings_licenses_loading">Ładowanie…</string>
@@ -108,7 +98,6 @@
     <string name="editor_gain_value">%1$+.1f dB</string>
     <string name="editor_gain_value_zero">0 dB</string>
     <string name="main_title">Party Pad</string>
-    <string name="ad_stub">AdMob</string>
     <string name="tile_stop_button">Zatrzymaj</string>
     <string name="editor_browse">Wybierz</string>
     <string name="editor_pb_from_start">Od początku</string>
@@ -131,4 +120,29 @@
     <string name="settings_bg_cd_navy">Granatowy</string>
     <string name="settings_bg_cd_plum">Śliwkowy</string>
     <string name="settings_bg_cd_black">Czarny</string>
+
+    <!-- DS4 §3/§4/§5: new settings design, backgrounds, feedback -->
+    <string name="settings_group_appearance">Wygląd</string>
+    <string name="settings_group_grid">Siatka</string>
+    <string name="settings_group_data">Dane</string>
+    <string name="settings_group_support">Wsparcie</string>
+    <string name="settings_feedback">Napisz do dewelopera</string>
+    <string name="settings_feedback_copied">Adres skopiowany: %1$s</string>
+    <string name="settings_language">Język</string>
+    <string name="settings_version_line">Wersja %1$s</string>
+    <string name="settings_row_grid_size">Rozmiar siatki</string>
+    <string name="settings_diag">Diagnostyka</string>
+    <string name="settings_diag_crash">Test awarii (dziennik)</string>
+    <string name="settings_bg_section_color">Kolor</string>
+    <string name="settings_bg_section_image">Obraz</string>
+    <string name="settings_bg_cd_image_1">Tło 1</string>
+    <string name="settings_bg_cd_image_2">Tło 2</string>
+    <string name="settings_bg_cd_image_3">Tło 3</string>
+    <string name="settings_bg_cd_image_4">Tło 4</string>
+    <string name="settings_bg_cd_image_5">Tło 5</string>
+    <string name="settings_data_export">Eksport ustawień</string>
+    <string name="settings_data_import">Import ustawień</string>
+    <string name="editor_feedback_link">Zgłoś błąd lub zaproponuj ulepszenie</string>
+    <string name="feedback_subject">PartyPad %1$s — opinia</string>
+    <string name="feedback_body">Wersja aplikacji: %1$s\nAndroid: %2$s\nUrządzenie: %3$s\nJęzyk: %4$s\n\n</string>
 </resources>

@@ -1,6 +1,6 @@
 package io.github.alexolvin.partypad.backup
 
-import io.github.alexolvin.partypad.config.BackgroundChoice
+import io.github.alexolvin.partypad.config.AppBackground
 import io.github.alexolvin.partypad.domain.TileColor
 import org.json.JSONArray
 import org.json.JSONObject
@@ -150,10 +150,9 @@ fun JSONObject.toManifest(): PpadManifest {
         gridLong = settings.optIntOrNull("grid_long"),
         gridShort = settings.optIntOrNull("grid_short"),
         themeMode = settings.optStringOrNull("theme_mode"),
-        // DS3 §2.4: an unknown background key imports as auto (null).
-        bgColor = settings.optStringOrNull("bg_color")?.takeIf { key ->
-            BackgroundChoice.ALL.any { it.key == key }
-        },
+        // DS4 §4: an unknown background key imports as `color:auto`; a legacy
+        // bare key gains the `color:` prefix.
+        bgColor = settings.optStringOrNull("bg_color")?.let { AppBackground.normalizeKey(it) },
         tiles = tiles,
     )
 }

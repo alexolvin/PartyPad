@@ -23,16 +23,6 @@
     <string name="settings_theme_system">Системна</string>
     <string name="settings_theme_light">Світла</string>
     <string name="settings_theme_dark">Темна</string>
-    <string name="settings_tips">Підтримати розробника</string>
-    <string name="settings_tips_unavailable">Покупки зараз недоступні</string>
-    <string name="settings_tips_thanks">Дякуємо за підтримку!</string>
-    <string name="settings_tips_item_problem">Цей варіант уже куплений або недоступний</string>
-    <string name="settings_tips_error">Не вдалося купити, спробуйте ще раз</string>
-    <string name="settings_tip_row">%1$s — %2$s</string>
-    <string name="settings_tip_small">Невеликий чай</string>
-    <string name="settings_tip_medium">Середній чай</string>
-    <string name="settings_tip_large">Великий чай</string>
-    <string name="settings_tip_no_price">—</string>
     <string name="settings_privacy">Політика конфіденційності</string>
     <string name="settings_licenses">Ліцензії відкритого ПЗ</string>
     <string name="settings_licenses_loading">Завантаження…</string>
@@ -108,7 +98,6 @@
     <string name="editor_gain_value">%1$+.1f dB</string>
     <string name="editor_gain_value_zero">0 dB</string>
     <string name="main_title">Party Pad</string>
-    <string name="ad_stub">AdMob</string>
     <string name="tile_stop_button">Зупинити</string>
     <string name="editor_browse">Вибрати</string>
     <string name="editor_pb_from_start">З початку</string>
@@ -131,4 +120,29 @@
     <string name="settings_bg_cd_navy">Темно-синій</string>
     <string name="settings_bg_cd_plum">Сливовий</string>
     <string name="settings_bg_cd_black">Чорний</string>
+
+    <!-- DS4 §3/§4/§5: new settings design, backgrounds, feedback -->
+    <string name="settings_group_appearance">Оформлення</string>
+    <string name="settings_group_grid">Сітка</string>
+    <string name="settings_group_data">Дані</string>
+    <string name="settings_group_support">Підтримка</string>
+    <string name="settings_feedback">Написати розробнику</string>
+    <string name="settings_feedback_copied">Адресу скопійовано: %1$s</string>
+    <string name="settings_language">Мова</string>
+    <string name="settings_version_line">Версія %1$s</string>
+    <string name="settings_row_grid_size">Розмір сітки</string>
+    <string name="settings_diag">Діагностика</string>
+    <string name="settings_diag_crash">Тест падіння (журнал)</string>
+    <string name="settings_bg_section_color">Колір</string>
+    <string name="settings_bg_section_image">Зображення</string>
+    <string name="settings_bg_cd_image_1">Фон 1</string>
+    <string name="settings_bg_cd_image_2">Фон 2</string>
+    <string name="settings_bg_cd_image_3">Фон 3</string>
+    <string name="settings_bg_cd_image_4">Фон 4</string>
+    <string name="settings_bg_cd_image_5">Фон 5</string>
+    <string name="settings_data_export">Експорт налаштувань</string>
+    <string name="settings_data_import">Імпорт налаштувань</string>
+    <string name="editor_feedback_link">Повідомити про помилку або запропонувати покращення</string>
+    <string name="feedback_subject">PartyPad %1$s — відгук</string>
+    <string name="feedback_body">Версія застосунку: %1$s\nAndroid: %2$s\nПристрій: %3$s\nМова: %4$s\n\n</string>
 </resources>

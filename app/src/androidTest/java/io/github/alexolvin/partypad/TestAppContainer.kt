@@ -6,7 +6,6 @@ import androidx.room.withTransaction
 import io.github.alexolvin.partypad.audio.PlaybackEngine
 import io.github.alexolvin.partypad.audio.WaveformPeaksService
 import io.github.alexolvin.partypad.backup.PpadBackup
-import io.github.alexolvin.partypad.billing.TipsRepository
 import io.github.alexolvin.partypad.config.Tunables
 import io.github.alexolvin.partypad.data.AppDatabase
 import io.github.alexolvin.partypad.data.SettingsDataStore
@@ -52,12 +51,6 @@ class TestAppContainer(private val context: Context) : AppContainer {
     }
 
     override val playbackEngine: PlaybackEngine by lazy { PlaybackEngine(context) }
-
-    /** No Play Billing on the test device; tests flip [FakeBillingWrapper.available]
-     *  where a billing state matters (T-P7-4). */
-    val fakeBilling = FakeBillingWrapper()
-
-    override val tipsRepository: TipsRepository by lazy { TipsRepository(fakeBilling) }
 
     override val ppadBackup: PpadBackup by lazy { PpadBackup(context, tileRepository, settings) }
 

@@ -77,6 +77,7 @@ import io.github.alexolvin.partypad.domain.TimeCode
 import io.github.alexolvin.partypad.domain.Tile
 import io.github.alexolvin.partypad.domain.TileColor
 import io.github.alexolvin.partypad.media.PhotoImporter
+import io.github.alexolvin.partypad.ui.common.FeedbackLink
 import io.github.alexolvin.partypad.ui.main.GridGeometryCache
 import io.github.alexolvin.partypad.ui.tile.TileView
 import io.github.alexolvin.partypad.ui.theme.LocalPalette
@@ -226,6 +227,10 @@ fun EditorScreen(
             )
             SectionDivider()
             ParamSliderColumns(draft, onFadeInChange, onFadeOutChange, onGainChange)
+            SectionDivider()
+            // DS4 §5.2: the second feedback location — the «Написать
+            // разработчику» settings row (§3) is the first.
+            FeedbackLink()
         }
         if (showPhotoSheet) {
             PhotoSheet(
@@ -268,7 +273,7 @@ private fun BoxWithConstraintsScope.editorGeometry(
     val cellW = measuredCell?.first
         ?: (maxWidth - ThemeTokens.gridGapDp * (cols + 1)) / cols.toFloat()
     val cellH = measuredCell?.second
-        ?: (maxHeight - ThemeTokens.adBannerHeightDp - ThemeTokens.gridGapDp -
+        ?: (maxHeight - ThemeTokens.topBarRowDp - ThemeTokens.gridGapDp -
             ThemeTokens.gridGapDp * (rows - 1)) / rows.toFloat()
     val previewW = maxWidth / Tunables.editorPreviewWidthDivisor.toFloat()
     // UX2-E3: the grid publishes the measured FACE rect (the tagged node,

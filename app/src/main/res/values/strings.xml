@@ -5,7 +5,7 @@
     <string name="no_photo">No photo</string>
     <string name="settings_title">Settings</string>
 
-    <!-- Settings (3.4): grid size, tips, legal -->
+    <!-- Settings (3.4 / DS4 §3): grid size, background, legal -->
     <string name="settings_back">Back</string>
     <string name="settings_grid_long">Long side</string>
     <string name="settings_grid_short">Short side</string>
@@ -23,16 +23,6 @@
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
-    <string name="settings_tips">Support the developer</string>
-    <string name="settings_tips_unavailable">Purchases are unavailable right now</string>
-    <string name="settings_tips_thanks">Thanks for your support!</string>
-    <string name="settings_tips_item_problem">This tip is already owned or unavailable</string>
-    <string name="settings_tips_error">Purchase failed, please try again</string>
-    <string name="settings_tip_row">%1$s — %2$s</string>
-    <string name="settings_tip_small">Small tip</string>
-    <string name="settings_tip_medium">Medium tip</string>
-    <string name="settings_tip_large">Large tip</string>
-    <string name="settings_tip_no_price">—</string>
     <string name="settings_privacy">Privacy policy</string>
     <string name="settings_licenses">Open-source licenses</string>
     <string name="settings_licenses_loading">Loading…</string>
@@ -120,7 +110,6 @@
     <string name="editor_gain_value">%1$+.1f dB</string>
     <string name="editor_gain_value_zero">0 dB</string>
     <string name="main_title">Party Pad</string>
-    <string name="ad_stub">AdMob</string>
     <string name="tile_stop_button">Stop</string>
     <string name="editor_browse">Browse</string>
     <!-- DS2 §3.8: playback row — contentDescription + long-press tooltip -->
@@ -146,4 +135,29 @@
     <string name="settings_bg_cd_navy">Navy</string>
     <string name="settings_bg_cd_plum">Plum</string>
     <string name="settings_bg_cd_black">Black</string>
+
+    <!-- DS4 §3/§4/§5: new settings design, backgrounds, feedback -->
+    <string name="settings_group_appearance">Appearance</string>
+    <string name="settings_group_grid">Grid</string>
+    <string name="settings_group_data">Data</string>
+    <string name="settings_group_support">Support</string>
+    <string name="settings_feedback">Contact developer</string>
+    <string name="settings_feedback_copied">Address copied: %1$s</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_version_line">Version %1$s</string>
+    <string name="settings_row_grid_size">Grid size</string>
+    <string name="settings_diag">Diagnostics</string>
+    <string name="settings_diag_crash">Crash test (journal)</string>
+    <string name="settings_bg_section_color">Colour</string>
+    <string name="settings_bg_section_image">Image</string>
+    <string name="settings_bg_cd_image_1">Background 1</string>
+    <string name="settings_bg_cd_image_2">Background 2</string>
+    <string name="settings_bg_cd_image_3">Background 3</string>
+    <string name="settings_bg_cd_image_4">Background 4</string>
+    <string name="settings_bg_cd_image_5">Background 5</string>
+    <string name="settings_data_export">Export settings</string>
+    <string name="settings_data_import">Import settings</string>
+    <string name="editor_feedback_link">Report a bug or suggest an improvement</string>
+    <string name="feedback_subject">PartyPad %1$s — feedback</string>
+    <string name="feedback_body">App version: %1$s\nAndroid: %2$s\nDevice: %3$s\nLanguage: %4$s\n\n</string>
 </resources>

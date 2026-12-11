@@ -12,7 +12,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.alexolvin.partypad.config.ThemeMode
-import io.github.alexolvin.partypad.config.ThemeTokens
 import io.github.alexolvin.partypad.debug.DebugDemoSeed
 import io.github.alexolvin.partypad.domain.PlaybackState
 import io.github.alexolvin.partypad.domain.Tile
@@ -30,7 +29,6 @@ import java.io.FileOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * DS1 §3 (visual verification): the demo state and the screenshot set for the
@@ -230,7 +228,7 @@ object Ds1GridShots {
     }
 
     /** §3.7 machine checks on the grid: two columns, equal tile sizes ±2 px,
-     *  no position numbers on tiles, the 50 dp bar pinned to the bottom edge. */
+     *  no position numbers on tiles (DS4 §1.1: the ad bar is gone). */
     private fun gridChecks(
         rule: AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>,
         density: Float,
@@ -251,10 +249,6 @@ object Ds1GridShots {
                 rule.onAllNodesWithText(n.toString(), useUnmergedTree = true)
                     .fetchSemanticsNodes().isNotEmpty()
             }
-        val ad = rule.onNodeWithTag("ad_placeholder", useUnmergedTree = true)
-            .fetchSemanticsNode().boundsInRoot
-        val expectedAd = (ThemeTokens.adBannerHeightDp.value * density).roundToInt()
-        val decor = rule.activity.window.decorView.height
         val j = JSONObject()
             .put("density", density.toDouble())
             .put("tile_count", tiles.size)
@@ -271,18 +265,11 @@ object Ds1GridShots {
                 "$n@${b?.let { "${it.top},${it.left}" } ?: "absent"}"
             })
             .put("themes", themeInfo)
-            .put("ad_placeholder", JSONObject()
-                .put("height_px", ad.height.toDouble())
-                .put("expected_50dp_px", expectedAd.toDouble())
-                .put("bottom_px", ad.bottom.toDouble())
-                .put("window_height_px", decor.toDouble()))
         val checks = JSONObject()
             .put("two_columns", lefts.size == 2)
             .put("equal_widths_pm2", widthSpread <= 2f)
             .put("equal_heights_pm2", heightSpread <= 2f)
             .put("no_position_numbers", numberNodes == 0)
-            .put("ad_bar_50dp_at_bottom",
-                abs(ad.height - expectedAd) <= 2 && abs(ad.bottom - decor) <= 2)
         return j.put("checks", checks)
     }
 }

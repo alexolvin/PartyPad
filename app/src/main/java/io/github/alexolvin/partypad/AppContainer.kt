@@ -3,7 +3,6 @@ package io.github.alexolvin.partypad
 import io.github.alexolvin.partypad.audio.PlaybackEngine
 import io.github.alexolvin.partypad.audio.WaveformPeaksService
 import io.github.alexolvin.partypad.backup.PpadBackup
-import io.github.alexolvin.partypad.billing.TipsRepository
 import io.github.alexolvin.partypad.data.SettingsDataStore
 import io.github.alexolvin.partypad.data.TileRepository
 import io.github.alexolvin.partypad.media.AudioImporter
@@ -15,8 +14,7 @@ import io.github.alexolvin.partypad.ui.main.OrientationSource
  *
  * The production implementation is created by [App]; the test implementation
  * ([TestAppContainer]) is created by [TestApp] and injected through
- * [PartyPadTestRunner]. Members grow as features land (P4 playback engine, P7
- * tips repository).
+ * [PartyPadTestRunner]. Members grow as features land (P4 playback engine).
  */
 interface AppContainer {
 
@@ -48,10 +46,6 @@ interface AppContainer {
      * in `waveform_peaks` (file-keyed, one row per file).
      */
     val waveformPeaksService: WaveformPeaksService
-
-    /** Tips state behind the [io.github.alexolvin.partypad.billing.BillingClientWrapper]
-     *  seam (3.4.4, TZ §7 P7) — P7. */
-    val tipsRepository: TipsRepository
 
     /** `.ppad` backup export/import (UX3 §2) — WP2. */
     val ppadBackup: PpadBackup

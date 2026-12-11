@@ -8,6 +8,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.sqrt
 
 /**
  * Single source of geometry and colour tokens (4.6). Gate G1 forbids literals in
@@ -62,6 +63,10 @@ object ThemeTokens {
         val screenBgBottom: Color,
         /** DS1 §2.5 / §2.10: the track-name field fill (charcoal, #2A2547 dark). */
         val fieldFill: Color,
+        /** DS4 §3: settings card fill (surfaceContainer) and 1 dp card border
+         *  (outlineVariant) of the sample's visual language. */
+        val surfaceContainer: Color,
+        val outlineVariant: Color,
     /** Track-field text (DS3 §3.4: the light theme gets a light field
      *  with dark text, contrast ≥ 4.5:1). */
     val fieldText: Color,
@@ -116,6 +121,8 @@ object ThemeTokens {
         screenBgTop = Color(0xFF1A1633),
         screenBgBottom = Color(0xFF0E0C1F),
         fieldFill = Color(0xFF2A2547),
+        surfaceContainer = Color(0xFF241F3B),
+        outlineVariant = Color(0xFF3E3A55),
         fieldText = Color.White,
         playingButtonFill = Color(0xFF45424E),
     ).let { it.copy(licenseBadgeContainer = it.onPrimary, licenseBadgeContent = it.primary) }
@@ -145,6 +152,8 @@ object ThemeTokens {
         // DS3 §3.4: the light-theme field is light (#ECE6F0) with dark
         // text (#1D1B20), contrast ≥ 4.5:1.
         fieldFill = Color(0xFFECE6F0),
+        surfaceContainer = Color(0xFFEFEEF3),
+        outlineVariant = Color(0xFFCAC4D0),
         fieldText = Color(0xFF1D1B20),
         playingButtonFill = Color.Black.copy(alpha = 0.45f),
     ).let { it.copy(licenseBadgeContainer = it.primary, licenseBadgeContent = it.onPrimary) }
@@ -246,8 +255,6 @@ object ThemeTokens {
     val topBarRowDp = 56.dp
     /** «≡» menu glyph size in the grid top bar (DS1 §1.1). */
     val topBarMenuIconDp = 28.dp
-    /** «AdMob» stub label size in the bottom panel (DS1 §1.2). */
-    val adStubFontSp = 18.sp
     /** «Tile settings» title size (DS2 §3.1: ~23 sp, regular weight). */
     val editorTitleSp = 23.sp
     /** Editor preview width fraction of the top row (DS1 §2.2: ~58%). */
@@ -336,12 +343,42 @@ object ThemeTokens {
     val settingsButtonSizeDp = 40.dp
     val settingsButtonPaddingDp = 8.dp
 
+    // --- DS4 §2: full-screen grid bottom gap --------------------------------
+    // The old bottom panel is gone (owner 2026-12-11, DS4 §1–§2): the grid
+    // runs to the screen bottom; the lower gap is max(nav inset, this value,
+    // the rounded-corner margin computed from WindowInsets in GridScreen).
+    val gridBottomMinDp = 8.dp
+
     /**
-     * UX4 §1.2: bottom panel height — the standard AdMob 320×50 banner slot on
-     * the left, the gear on the right. The gear lane above the grid is removed
-     * (the layout is portrait-locked, so the panel never moves).
+     * DS4 §2: the (bottom, side) grid gaps for the rounded-corner screen.
+     * [radiusDp] is the screen corner radius from `WindowInsets.getRoundedCorner`
+     * (0 when the API gives none); [navDp] the navigation-bar inset. The bottom
+     * gap is max(nav, [gridBottomMinDp], corner margin); the side margin widens
+     * the same way when the arc demands it at the bottom corners.
      */
-    val adBannerHeightDp = 50.dp
+    fun gridBottomGapsDp(radiusDp: Float, navDp: Float): Pair<Float, Float> {
+        var side = gridMarginDp.value
+        var bottom = maxOf(navDp, gridBottomMinDp.value)
+        if (radiusDp <= 0f) return bottom to side
+        bottom = maxOf(bottom, cornerMarginDp(radiusDp, side))
+        side = maxOf(side, cornerMarginDp(radiusDp, bottom))
+        if (side > gridMarginDp.value) {
+            bottom = maxOf(bottom, cornerMarginDp(radiusDp, side))
+        }
+        return bottom to side
+    }
+
+    /**
+     * The smallest gap along one axis keeping the corner point of a tile whose
+     * other-axis gap is [otherDp] inside the screen's corner circle (centre
+     * ([radiusDp], [radiusDp]) from the physical corner). A coordinate already
+     * beyond the arc region ([otherDp] ≥ radius) imposes no gap.
+     */
+    private fun cornerMarginDp(radiusDp: Float, otherDp: Float): Float {
+        if (otherDp >= radiusDp) return 0f
+        val t = radiusDp * radiusDp - (radiusDp - otherDp) * (radiusDp - otherDp)
+        return if (t <= 0f) radiusDp else radiusDp - sqrt(t).toFloat()
+    }
 
     // --- Screens (settings stub, P2) ---------------------------------------
     val screenPaddingDp = 16.dp
@@ -360,6 +397,44 @@ object ThemeTokens {
     val settingsBgCheckDp = 20.dp
     val settingsBgSwatchBorderDp = 1.dp
     val settingsBgBorderAlpha = 0.35f
+
+    // --- Settings screen design (DS4 §3, sample .agent/design/settings.jpg) --
+    val settingsTopBarRowDp = 56.dp
+    val settingsTopBarTitleSp = 26.sp
+    val settingsTopBarBackDp = 28.dp
+    val settingsCardCornerDp = 16.dp
+    val settingsCardBorderDp = 1.dp
+    val settingsGroupGapDp = 24.dp
+    val settingsGroupLabelGapDp = 8.dp
+    val settingsGroupLabelSp = 12.sp
+    val settingsRowHeightDp = 56.dp
+    val settingsRowPadHdP = 16.dp
+    val settingsRowIconDp = 24.dp
+    val settingsRowIconGapDp = 16.dp
+    val settingsChevronDp = 20.dp
+    val settingsInfoCircleDp = 48.dp
+    val settingsInfoIconDp = 28.dp
+    val settingsInfoTitleSp = 18.sp
+    val settingsDividerHeightDp = 1.dp
+    /** DS4 §4: background picker — the image thumbnail is ~1/5 of a row wide,
+     *  screen proportion, 8 dp corners. */
+    val settingsBgThumbCornerDp = 8.dp
+    val settingsBgThumbCount = 5
+    /** DS4 §4: the thumbnail aspect is the owner pictures' screen proportion. */
+    val settingsBgThumbAspect = 1440f / 3120f
+    /** DS4 §3: the «Фон экрана» row carries a 24 dp miniature of the pick. */
+    val settingsBgMiniDp = 24.dp
+    val settingsBgMiniCornerDp = 4.dp
+    /** DS4 §4.2: the selected background item gets an accent border + check. */
+    val settingsBgSelectedBorderDp = 2.dp
+    val settingsBgThumbCheckCircleDp = 20.dp
+    val settingsBgThumbCheckIconDp = 14.dp
+    /** DS4 §3: the info card sits a screen padding below the top-bar line. */
+    val settingsInfoTopGapDp = 16.dp
+    /** DS4 §3: the app-icon circle is the accent at this alpha. */
+    val settingsInfoCircleAlpha = 0.22f
+    /** DS4 §4.4: the title-row overlay over an image background peaks here. */
+    val gridOverlayTopAlpha = 0.35f
     /** WP4 §4: the title row breathes below the status-bar inset (the scroll
      *  content already carries [systemBarsPadding]) so the status-bar-bottom →
      *  preview-top distance clears the 48 dp check with the title in between. */

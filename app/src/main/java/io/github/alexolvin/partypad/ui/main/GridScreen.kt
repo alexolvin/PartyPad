@@ -36,16 +36,17 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import kotlin.math.roundToInt
-import io.github.alexolvin.partypad.BuildConfig
 import io.github.alexolvin.partypad.R
-import io.github.alexolvin.partypad.config.BackgroundChoice
+import io.github.alexolvin.partypad.config.AppBackground
 import io.github.alexolvin.partypad.config.ThemeTokens
 import io.github.alexolvin.partypad.domain.GridSpec
 import io.github.alexolvin.partypad.domain.PlaybackUiState
@@ -61,12 +62,15 @@ import io.github.alexolvin.partypad.ui.theme.LocalPalette
  * is the store ordered by position (0-based); the visible window is `spec.N =
  * L*S` tiles (P1 hidden-tile invariant).
  *
- * DS1 §1.1–§1.4: the top bar carries the «Party Pad» title and the «≡» menu
- * (the gear is gone); the screen paints the theme background itself — flat
- * #F7F7F9 light, vertical gradient #1A1633 → #0E0C1F dark; the grid keeps 16 dp
- * edge margins and 12 dp gaps. The bottom panel is the 50 dp AdMob slot: a
- * surfaceVariant strip with a muted «AdMob» label in preview/debug, empty in
- * release (the SDK is not wired). The panel never moves on device rotation.
+ * DS4 §2 (owner 2026-12-11): the grid fills the whole screen from the title bar
+ * to the bottom — the old bottom panel is gone (DS4 §1–§2). The lower gap is
+ * [ThemeTokens.gridBottomGapsDp]: max(nav inset, 8 dp, rounded-corner margin),
+ * so no corner point of the bottom tiles leaves the screen's corner arc.
+ *
+ * DS4 §4: [bgKey] is the stored background key (`color:<key>` / `image:<1..5>`);
+ * an image background paints the picture edge-to-edge (Coil, downsampled to the
+ * target), the title ink comes from the top-strip brightness and a soft 0→35%
+ * overlay sits under the title bar row.
  *
  * P3 gestures (3.2): long-tap on any tile (any state) opens the editor; a short
  * tap on a tile with a usable track plays it, while a short tap on a track-less
@@ -84,39 +88,59 @@ fun GridScreen(
     unavailableIds: Set<String>,
     photoImporter: PhotoImporter,
     playback: PlaybackUiState,
-    bgChoice: BackgroundChoice,
+    bgKey: String?,
     onSettingsClick: () -> Unit,
     onTileTap: (Tile) -> Unit,
     onTileLongTap: (Tile) -> Unit,
 ) {
     val palette = LocalPalette.current
-    // DS3 §2.4: the owner-chosen screen background; auto follows the theme pair.
-    val (bgTop, bgBottom) = bgChoice.backgroundPair(palette)
+    val bg = AppBackground.fromKey(bgKey)
+    val imageRes = bg.imageRes()
+    val (bgTop, bgBottom) = bg.colorPair(palette)
+    // DS4 §4.4: the image ink; the colour background keeps the DS3 pick.
+    val imageInk = rememberImageInk(imageRes)
+    val titleInk = if (bg is AppBackground.Image) {
+        imageInk ?: MaterialTheme.colorScheme.onSurface
+    } else {
+        (bg as AppBackground.Color).choice.foreground(
+            bgTop,
+            bgBottom,
+            MaterialTheme.colorScheme.onSurface,
+        )
+    }
+    val (bottomGapDp, sideGapDp) = roundedCornerGridGaps()
     Box(
         // U1/DS1 §1.3: the screen paints the palette background itself — the
         // platform theme is a fixed dark NoActionBar host, so without this the
         // light palette would never reach the screen (window stays dark).
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(listOf(bgTop, bgBottom)),
-            ),
+            .background(Brush.verticalGradient(listOf(bgTop, bgBottom))),
     ) {
+        // DS4 §4.3: the picture fills the screen; Coil downsamples it to the
+        // target size (no full 1440×3120 decode on small screens).
+        if (imageRes != null) {
+            AsyncImage(
+                model = imageRes,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         Column(modifier = Modifier.fillMaxSize()) {
             TopBar(
                 onSettingsClick = onSettingsClick,
-                foreground = bgChoice.foreground(
-                    bgTop,
-                    bgBottom,
-                    MaterialTheme.colorScheme.onSurface,
-                ),
+                foreground = titleInk,
+                // DS4 §4.4: soft tint under the title row, over the picture.
+                overlayInk = if (bg is AppBackground.Image) imageInk else null,
             )
             Grid(
                 spec, tiles, angle, unavailableIds,
                 photoImporter, playback, onTileTap, onTileLongTap,
+                bottomGapDp = bottomGapDp,
+                sideGapDp = sideGapDp,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
-            BottomPanel()
         }
     }
 }
@@ -125,13 +149,26 @@ fun GridScreen(
  * DS1 §1.1: «Party Pad» (bold, ~32 sp) left, «≡» menu right — the menu opens
  * the existing settings screen (the gear is removed). The tag stays
  * `btn_settings`: the e2e selectors and the gear-lane geometry test key off it.
+ * DS4 §4.4: [overlayInk] (image background only) tints the row with a 0→35%
+ * vertical gradient in the ink's counterpart colour.
  */
 @Composable
-private fun TopBar(onSettingsClick: () -> Unit, foreground: Color) {
+private fun TopBar(
+    onSettingsClick: () -> Unit,
+    foreground: Color,
+    overlayInk: Color?,
+) {
     // DS2 §2.1: title + «≡» on one 56 dp row directly below the status bar.
+    val overlay = overlayInk?.let {
+        val tint = if (it == Color.White) Color.Black else Color.White
+        Brush.verticalGradient(
+            listOf(tint.copy(alpha = ThemeTokens.gridOverlayTopAlpha), tint.copy(alpha = 0f)),
+        )
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (overlay != null) Modifier.background(overlay) else Modifier)
             .statusBarsPadding()
             .height(ThemeTokens.topBarRowDp)
             .padding(
@@ -175,6 +212,8 @@ private fun Grid(
     playback: PlaybackUiState,
     onTileTap: (Tile) -> Unit,
     onTileLongTap: (Tile) -> Unit,
+    bottomGapDp: Float,
+    sideGapDp: Float,
     modifier: Modifier = Modifier,
 ) {
     // DS2 §2.4: the playing-tile glow is its own layer under the tiles — the
@@ -182,6 +221,8 @@ private fun Grid(
     val playingIndex = tiles.indexOfFirst { it.id == playback.tileId }
     val cellRects = remember { mutableStateMapOf<Int, Rect>() }
     var layerOrigin by remember { mutableStateOf(Offset.Zero) }
+    val sideGap = with(LocalDensity.current) { sideGapDp.dp }
+    val bottomGap = with(LocalDensity.current) { bottomGapDp.dp }
     Box(modifier = modifier) {
         PlayingGlowLayer(
             rect = cellRects[playingIndex],
@@ -198,9 +239,9 @@ private fun Grid(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
-                    start = ThemeTokens.gridMarginDp,
-                    end = ThemeTokens.gridMarginDp,
-                    bottom = ThemeTokens.gridMarginDp,
+                    start = sideGap,
+                    end = sideGap,
+                    bottom = bottomGap,
                 ),
             verticalArrangement = Arrangement.spacedBy(ThemeTokens.gridGapDp),
         ) {
@@ -307,34 +348,6 @@ private fun PlayingGlowLayer(
                             ThemeTokens.tileCornerRadiusDp + with(density) { grow.toDp() },
                         ),
                     ),
-            )
-        }
-    }
-}
-
-/**
- * DS1 §1.2: the bottom panel — full width, [ThemeTokens.adBannerHeightDp] tall,
- * fixed at the physical bottom edge, `surfaceVariant` fill. Preview/debug show
- * a muted centred «AdMob» stub; release keeps the empty slot (AdMob is not
- * wired; the SDK is not connected).
- */
-@Composable
-private fun BottomPanel() {
-    val stubVisible = BuildConfig.DEBUG ||
-        BuildConfig.APPLICATION_ID.endsWith(".preview")
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(ThemeTokens.adBannerHeightDp)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .testTag("ad_placeholder"),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (stubVisible) {
-            Text(
-                text = stringResource(R.string.ad_stub),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = ThemeTokens.adStubFontSp,
             )
         }
     }

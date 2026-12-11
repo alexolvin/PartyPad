@@ -22,7 +22,8 @@ import kotlin.math.abs
  * [FakeOrientationSource] (0→90→180→270):
  *
  *  - every tile frame's root bounds stay within ±2 px (criteria: §5 ±2 px);
- *  - the bottom panel nodes (`ad_placeholder`, `btn_settings`) stay within ±2 px;
+ *  - the header gear node (`btn_settings`) stays within ±2 px (DS4 §2: the
+ *    bottom panel is gone);
  *  - each tile's content-angle semantics equals the driven angle.
  *
  * The activity is auto-launched by the compose rule before the test body.
@@ -75,8 +76,9 @@ class Ux4RotationTest {
                 }
             }
 
-            // Bottom panel (§1.2): banner slot + gear must not move on rotation.
-            for (tag in listOf("ad_placeholder", "btn_settings")) {
+            // Header gear (DS4 §2: the bottom panel is gone; the gear lives in
+            // the pinned header and must not move on rotation).
+            for (tag in listOf("btn_settings")) {
                 val frame = frameOf(tag)
                 val prev = baseline[tag]
                 if (prev != null) {
@@ -85,7 +87,7 @@ class Ux4RotationTest {
                         abs(frame.w - prev.w), abs(frame.h - prev.h),
                     )
                     maxDiffPx = maxOf(maxDiffPx, diff)
-                    assertTrue("bottom panel $tag moved/resized >2px at angle $angle (diff=$diff)", diff <= 2)
+                    assertTrue("header $tag moved/resized >2px at angle $angle (diff=$diff)", diff <= 2)
                 } else {
                     baseline[tag] = frame
                 }
@@ -100,7 +102,7 @@ class Ux4RotationTest {
             }
         }
 
-        assertEquals("all visible tiles + panel captured", P2Setup.visibleCount + 2, baseline.size)
+        assertEquals("all visible tiles + gear captured", P2Setup.visibleCount + 1, baseline.size)
         assertTrue("layout/panel drift must be ≤2 px (got $maxDiffPx)", maxDiffPx <= 2)
     }
 }

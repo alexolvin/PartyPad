@@ -58,8 +58,8 @@ fun PartyPadTheme(
     val context = LocalContext.current
     val view = LocalView.current
     SideEffect {
-        // Same Activity cast the tips screen uses; the compat controller takes
-        // (Window, View) — U1 item 2 (status/nav icon colour follows the theme).
+        // The compat controller takes (Window, View) — U1 item 2 (status/nav
+        // icon colour follows the theme).
         val activity = context as? Activity ?: return@SideEffect
         val controller = WindowInsetsControllerCompat(activity.window, view)
         controller.isAppearanceLightStatusBars = !dark

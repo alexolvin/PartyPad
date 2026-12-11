@@ -22,16 +22,6 @@
     <string name="settings_theme_system">Système</string>
     <string name="settings_theme_light">Clair</string>
     <string name="settings_theme_dark">Sombre</string>
-    <string name="settings_tips">Soutenir le développeur</string>
-    <string name="settings_tips_unavailable">Les achats sont indisponibles pour le moment</string>
-    <string name="settings_tips_thanks">Merci pour votre soutien !</string>
-    <string name="settings_tips_item_problem">Cette option est déjà achetée ou indisponible</string>
-    <string name="settings_tips_error">Échec de l\'achat, veuillez réessayer</string>
-    <string name="settings_tip_row">%1$s — %2$s</string>
-    <string name="settings_tip_small">Pourboire petit</string>
-    <string name="settings_tip_medium">Pourboire moyen</string>
-    <string name="settings_tip_large">Pourboire grand</string>
-    <string name="settings_tip_no_price">—</string>
     <string name="settings_privacy">Politique de confidentialité</string>
     <string name="settings_licenses">Licences open source</string>
     <string name="settings_licenses_loading">Chargement…</string>
@@ -105,7 +95,6 @@
     <string name="editor_gain_value">%1$+.1f dB</string>
     <string name="editor_gain_value_zero">0 dB</string>
     <string name="main_title">Party Pad</string>
-    <string name="ad_stub">AdMob</string>
     <string name="tile_stop_button">Stop</string>
     <string name="editor_browse">Parcourir</string>
     <string name="editor_pb_from_start">Depuis le début</string>
@@ -128,4 +117,29 @@
     <string name="settings_bg_cd_navy">Bleu marine</string>
     <string name="settings_bg_cd_plum">Prune</string>
     <string name="settings_bg_cd_black">Noir</string>
+
+    <!-- DS4 §3/§4/§5: new settings design, backgrounds, feedback -->
+    <string name="settings_group_appearance">Apparence</string>
+    <string name="settings_group_grid">Grille</string>
+    <string name="settings_group_data">Données</string>
+    <string name="settings_group_support">Assistance</string>
+    <string name="settings_feedback">Contacter le développeur</string>
+    <string name="settings_feedback_copied">Adresse copiée : %1$s</string>
+    <string name="settings_language">Langue</string>
+    <string name="settings_version_line">Version %1$s</string>
+    <string name="settings_row_grid_size">Taille de la grille</string>
+    <string name="settings_diag">Diagnostic</string>
+    <string name="settings_diag_crash">Test de crash (journal)</string>
+    <string name="settings_bg_section_color">Couleur</string>
+    <string name="settings_bg_section_image">Image</string>
+    <string name="settings_bg_cd_image_1">Arrière-plan 1</string>
+    <string name="settings_bg_cd_image_2">Arrière-plan 2</string>
+    <string name="settings_bg_cd_image_3">Arrière-plan 3</string>
+    <string name="settings_bg_cd_image_4">Arrière-plan 4</string>
+    <string name="settings_bg_cd_image_5">Arrière-plan 5</string>
+    <string name="settings_data_export">Exporter les paramètres</string>
+    <string name="settings_data_import">Importer les paramètres</string>
+    <string name="editor_feedback_link">Signaler un bug ou proposer une amélioration</string>
+    <string name="feedback_subject">PartyPad %1$s — retour</string>
+    <string name="feedback_body">Version de l\'application : %1$s\nAndroid : %2$s\nAppareil : %3$s\nLangue : %4$s\n\n</string>
 </resources>

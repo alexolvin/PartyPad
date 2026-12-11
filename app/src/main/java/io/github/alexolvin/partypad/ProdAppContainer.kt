@@ -5,8 +5,6 @@ import androidx.room.Room
 import io.github.alexolvin.partypad.audio.PlaybackEngine
 import io.github.alexolvin.partypad.audio.WaveformPeaksService
 import io.github.alexolvin.partypad.backup.PpadBackup
-import io.github.alexolvin.partypad.billing.PblBillingWrapper
-import io.github.alexolvin.partypad.billing.TipsRepository
 import io.github.alexolvin.partypad.data.AppDatabase
 import io.github.alexolvin.partypad.data.AppMigrations
 import io.github.alexolvin.partypad.data.SettingsDataStore
@@ -19,8 +17,7 @@ import io.github.alexolvin.partypad.ui.main.SensorOrientationSource
 
 /**
  * Production [AppContainer]. P1: Room (`tiles`) + DataStore (settings). P2 adds the
- * [SensorOrientationSource] (3.1, D3). P4 [PlaybackEngine], P7 [TipsRepository] arrive
- * later.
+ * [SensorOrientationSource] (3.1, D3). P4 [PlaybackEngine] arrives later.
  */
 class ProdAppContainer(private val context: Context) : AppContainer {
 
@@ -56,10 +53,6 @@ class ProdAppContainer(private val context: Context) : AppContainer {
     }
 
     override val playbackEngine: PlaybackEngine by lazy { PlaybackEngine(context) }
-
-    override val tipsRepository: TipsRepository by lazy {
-        TipsRepository(PblBillingWrapper(context))
-    }
 
     override val ppadBackup: PpadBackup by lazy { PpadBackup(context, tileRepository, settings) }
 }

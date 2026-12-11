@@ -205,8 +205,7 @@ dependencies {
     implementation(libs.datastore.preferences)
     ksp(libs.room.compiler)
 
-    // Billing, images, coroutines
-    implementation(libs.billing.ktx)
+    // Images, coroutines
     // Open-source licenses screen (3.4.7, P7): M3 UI over the plugin-generated
     // R.raw.aboutlibraries.
     implementation(libs.aboutlibraries.compose.m3)

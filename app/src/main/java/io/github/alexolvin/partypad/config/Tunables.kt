@@ -174,20 +174,32 @@ object Tunables {
     // number of steps from max down to min, never below min (3.1, ThemeTokens).
     const val fontFitSteps = 8
 
-    // --- Tips (3.4.4) --------------------------------------------------------
-    /** Play product ids of the three tips; prices come from ProductDetails,
-     *  never hardcoded here (3.4.4, TZ §7 P7). */
-    val tipProductIds = listOf("tip_small", "tip_medium", "tip_large")
-
     // --- Per-app language (3.4.5) --------------------------------------------
     // DS3 §2.5: the language follows the system; the in-app ru/en choice and
-    // its API-gated tunable were removed.
+    // its API-gated tunable were removed. DS4 §3: the settings row opening the
+    // system per-app language screen exists on API 33+ only.
+    const val apiAppLocaleSettings = 33
     // --- Legal (3.4.6) -------------------------------------------------------
     /** Privacy policy URL (U-L addendum item 3): the published page is
      *  legal/privacy.html copied byte-for-byte to alexolvin.github.io/
      *  partypad-legal by tools/publish/publish_legal.sh; the constant must
      *  match the published URL. Publication awaits the owner contact email. */
     const val privacyPolicyUrl = "https://alexolvin.github.io/partypad-legal/privacy.html"
+
+    // --- Feedback (DS4 §5) ----------------------------------------------------
+    /** The single feedback address (DS4 §5): the owner registers the mailbox and
+     *  may change it — change this constant only. */
+    const val feedbackEmail = "olvinlab@gmail.com"
+
+    // --- Image-background ink (DS4 §4.4) --------------------------------------
+    /** The downsample factor of the ink probe decode: 32 keeps the top-strip
+     *  average cheap (the pick never needs full resolution). */
+    const val inkSampleSize = 32
+
+    // --- Window insets (DS4 §2) ------------------------------------------------
+    /** The API level [android.view.WindowInsets.getRoundedCorner] appeared in;
+     *  below it (or on a null report) the grid falls back to the 8 dp minimum. */
+    const val apiRoundedCorner = 31
 
     // --- Waveform editor (U2 addendum) -------------------------------------
     /** Handle/playhead snap step on the waveform: 0.1 s (U2 behavior). */

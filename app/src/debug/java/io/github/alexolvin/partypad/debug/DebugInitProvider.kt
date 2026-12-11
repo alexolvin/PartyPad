@@ -9,7 +9,7 @@ import io.github.alexolvin.partypad.Journal
 import io.github.alexolvin.partypad.audio.PlaybackEngine
 import io.github.alexolvin.partypad.audio.PlaybackEventObserverProvider
 import io.github.alexolvin.partypad.audio.RenderersFactoryProvider
-import io.github.alexolvin.partypad.diag.DiagnosticsSection
+import io.github.alexolvin.partypad.diag.DiagnosticsShare
 import io.github.alexolvin.partypad.ui.main.OrientationDebugUiProvider
 import io.github.alexolvin.partypad.ui.main.OrientationSourceProvider
 
@@ -33,8 +33,9 @@ class DebugInitProvider : ContentProvider() {
         // WP5 §1.1: the crash-surviving file journal (ring in filesDir +
         // uncaught-exception handler); debug and preview only (gate G6).
         Journal.install(appContext)
-        // UX4 §3.1: the «Диагностика» settings section (diag source dir).
-        DiagnosticsUiProvider.section = { DiagnosticsSection() }
+        // UX4 §3.1 / DS4 §3: the «Диагностика» settings rows (diag source dir).
+        DiagnosticsUiProvider.onShare = { DiagnosticsShare.share(appContext) }
+        DiagnosticsUiProvider.onCrash = { throw IllegalStateException("journal crash test") }
         // WP4 §1.2: injectable orientation source + the «Ориентация» debug section.
         // The debug source wraps the real sensor (S20+ owner finding 2026-12-10),
         // so physical rotation drives the tiles and the inject buttons stay a pin.

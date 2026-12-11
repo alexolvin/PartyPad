@@ -2,9 +2,10 @@
 
 *Effective: 2026-12-05. Version 0.1.0.*
 
-> **DRAFT NOTE (owner):** contact channel below is a draft derived from the
-> package id (`io.github.alexolvin`). Confirm or replace it before publishing
-> this text to `https://alexolvin.github.io/partypad-legal/privacy`.
+> **DRAFT NOTE (owner):** the contact email below is the app's feedback
+> address (`Tunables.feedbackEmail`, DS4 §5); the owner is still registering
+> the mailbox, so the address may change before this text is published to
+> `https://alexolvin.github.io/partypad-legal/privacy`.
 
 **PartyPad** ("the app") is an offline photo-grid app for parties
 (package `io.github.alexolvin.partypad`). It runs entirely on your device.
@@ -45,12 +46,12 @@ crash-reporting SDK**. Two flows are worth naming explicitly:
   moved to **your** new device by the Android backup service. The app does
   not initiate or receive this transfer; it is a standard OS feature you
   control in system settings.
-- **Tips via Google Play Billing.** The app offers optional one-time "tip"
-  purchases. Payment is processed entirely by **Google Play**; we never see
-  or store your payment method or card data. The app only learns that a tip
-  was purchased and consumed. This is why the app declares the
-  `INTERNET` and `ACCESS_NETWORK_STATE` permissions — they are used **only**
-  for this purchase flow (and the network-state check around playback).
+- **Feedback email (your choice).** The «Write to the developer» action opens
+  your device's mail app with a pre-filled template (app version, Android
+  version, device model, language) — nothing is sent automatically, and the
+  message leaves your device only if you send it yourself from your mail app.
+  When no mail app is installed, the address is copied to the clipboard
+  instead. The app declares no network permissions.
 
 ## 4. Camera
 
@@ -80,4 +81,5 @@ changes with it. The published version lives at
 
 ## 8. Contact
 
-Questions: <https://github.com/alexolvin> (GitHub).
+Questions: <https://github.com/alexolvin> (GitHub); feedback email:
+olvinlab@gmail.com (the app's «Write to the developer» address).

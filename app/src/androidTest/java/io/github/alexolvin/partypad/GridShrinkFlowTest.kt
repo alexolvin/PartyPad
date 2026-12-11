@@ -98,6 +98,11 @@ class GridShrinkFlowTest {
         }
         rule.onNodeWithTag("btn_settings").performClick()
         awaitTrue("the settings screen") {
+            rule.onAllNodesWithTag("row_grid_size").fetchSemanticsNodes().isNotEmpty()
+        }
+        // DS4 §3: the steppers live inside the grid-size bottom sheet.
+        rule.onNodeWithTag("row_grid_size").performClick()
+        awaitTrue("the grid sheet") {
             rule.onAllNodesWithTag("stepper_long_minus").fetchSemanticsNodes().isNotEmpty()
         }
     }

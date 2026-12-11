@@ -23,16 +23,6 @@
     <string name="settings_theme_system">Systémové</string>
     <string name="settings_theme_light">Světlé</string>
     <string name="settings_theme_dark">Tmavé</string>
-    <string name="settings_tips">Podpořit vývojáře</string>
-    <string name="settings_tips_unavailable">Nákupy jsou teď nedostupné</string>
-    <string name="settings_tips_thanks">Děkujeme za podporu!</string>
-    <string name="settings_tips_item_problem">Tuto možnost jste již zakoupili nebo není dostupná</string>
-    <string name="settings_tips_error">Nákup se nezdařil, zkuste to prosím znovu</string>
-    <string name="settings_tip_row">%1$s — %2$s</string>
-    <string name="settings_tip_small">Malé spropitné</string>
-    <string name="settings_tip_medium">Střední spropitné</string>
-    <string name="settings_tip_large">Velké spropitné</string>
-    <string name="settings_tip_no_price">—</string>
     <string name="settings_privacy">Zásady ochrany soukromí</string>
     <string name="settings_licenses">Licence open source</string>
     <string name="settings_licenses_loading">Načítání…</string>
@@ -108,7 +98,6 @@
     <string name="editor_gain_value">%1$+.1f dB</string>
     <string name="editor_gain_value_zero">0 dB</string>
     <string name="main_title">Party Pad</string>
-    <string name="ad_stub">AdMob</string>
     <string name="tile_stop_button">Zastavit</string>
     <string name="editor_browse">Vybrat</string>
     <string name="editor_pb_from_start">Od začátku</string>
@@ -131,4 +120,29 @@
     <string name="settings_bg_cd_navy">Tmavě modrá</string>
     <string name="settings_bg_cd_plum">Švestková</string>
     <string name="settings_bg_cd_black">Černá</string>
+
+    <!-- DS4 §3/§4/§5: new settings design, backgrounds, feedback -->
+    <string name="settings_group_appearance">Vzhled</string>
+    <string name="settings_group_grid">Mřížka</string>
+    <string name="settings_group_data">Data</string>
+    <string name="settings_group_support">Podpora</string>
+    <string name="settings_feedback">Napsat vývojáři</string>
+    <string name="settings_feedback_copied">Adresa zkopírována: %1$s</string>
+    <string name="settings_language">Jazyk</string>
+    <string name="settings_version_line">Verze %1$s</string>
+    <string name="settings_row_grid_size">Velikost mřížky</string>
+    <string name="settings_diag">Diagnostika</string>
+    <string name="settings_diag_crash">Test pádu (deník)</string>
+    <string name="settings_bg_section_color">Barva</string>
+    <string name="settings_bg_section_image">Obrázek</string>
+    <string name="settings_bg_cd_image_1">Pozadí 1</string>
+    <string name="settings_bg_cd_image_2">Pozadí 2</string>
+    <string name="settings_bg_cd_image_3">Pozadí 3</string>
+    <string name="settings_bg_cd_image_4">Pozadí 4</string>
+    <string name="settings_bg_cd_image_5">Pozadí 5</string>
+    <string name="settings_data_export">Export nastavení</string>
+    <string name="settings_data_import">Import nastavení</string>
+    <string name="editor_feedback_link">Nahlásit chybu nebo navrhnout vylepšení</string>
+    <string name="feedback_subject">PartyPad %1$s — zpětná vazba</string>
+    <string name="feedback_body">Verze aplikace: %1$s\nAndroid: %2$s\nZařízení: %3$s\nJazyk: %4$s\n\n</string>
 </resources>

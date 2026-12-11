@@ -3,7 +3,30 @@
 All notable changes to this project are documented in this file.
 
 Versions follow the project scheme `<year>.<major>.<minor>.<patch>` (Tesla-style),
-not strict SemVer.
+not strict SemVer. The scheme is described in the project's contribution docs.
+
+## [Unreleased]
+
+### Removed
+
+- Monetization: AdMob, tips, and Google Play Billing (and the `BILLING` permission).
+
+### Added
+
+- Five owner-provided 1440×3120 WebP backgrounds for the main screen (credits in [NOTICE](NOTICE)).
+- In-app feedback composer with a pre-filled template (version, Android version, device model, language).
+
+### Changed
+
+- Settings screen redesigned: grouped cards, uppercase group labels, 56 dp rows, both themes.
+- Grid is edge-to-edge; the bottom inset accounts for the navigation bar and the rounded corner.
+- Feedback link reworded to "Suggest an improvement!" in all 11 locales.
+- Launcher icon refreshed (scale, concentric rings, confetti from the design sources).
+- The settings about line now shows the license (GPL-3.0).
+
+### Fixed
+
+- Crop preview in the tile editor now matches the tile (ContentScale.Crop instead of Fit).
 
 ## [2026.1.0] - 2026-12-10
 

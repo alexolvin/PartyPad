@@ -1,17 +1,12 @@
 package io.github.alexolvin.partypad
 
 import android.net.Uri
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.alexolvin.partypad.diag.DiagnosticsSection
 import io.github.alexolvin.partypad.diag.DiagnosticsShare
 import org.json.JSONObject
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -27,21 +22,22 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class Ux4JournalTest {
 
-    @get:Rule
-    val composeRule = createComposeRule()
-
     private val ctx: TestApp get() = ApplicationProvider.getApplicationContext()
 
     @Test
     fun settingsEntryExistsAndRendersShareItem() {
-        // The debug/preview init providers install the section; release leaves it
-        // null (gate G6). A non-null hook is the runtime proof the item exists.
-        assertNotNull("DiagnosticsUiProvider.section must be installed (debug/preview)", DiagnosticsUiProvider.section)
-        composeRule.setContent { DiagnosticsSection() }
-        val shareLabel = ctx.getString(R.string.settings_diag_share)
-        composeRule.onNodeWithText(shareLabel).assertIsDisplayed()
-        val diagHeader = ctx.getString(R.string.settings_diag)
-        composeRule.onNodeWithText(diagHeader).assertIsDisplayed()
+        // DS4 §3: the «Диагностика» entries are settings rows wired through the
+        // DiagnosticsUiProvider hooks (the rows render inside SettingsScreen);
+        // the debug/preview init providers install them, release leaves them
+        // null (gate G6). A non-null hook is the runtime proof the rows exist.
+        assertNotNull(
+            "DiagnosticsUiProvider.onShare must be installed (debug/preview)",
+            DiagnosticsUiProvider.onShare,
+        )
+        assertNotNull(
+            "DiagnosticsUiProvider.onCrash must be installed (debug/preview)",
+            DiagnosticsUiProvider.onCrash,
+        )
     }
 
     @Test

@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- UX4 §3.1: раздел «Диагностика» (только debug + preview). -->
-<resources>
-    <string name="settings_diag">Диагностика</string>
-    <string name="settings_diag_share">Поделиться журналом</string>
-    <string name="settings_diag_crash">Аварийный тест (журнал)</string>
-</resources>
