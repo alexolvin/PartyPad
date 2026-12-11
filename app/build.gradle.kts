@@ -28,10 +28,10 @@ android {
         minSdk = 29
         targetSdk = 36
         // Version scheme (Tesla-style): <year>.<major>.<minor>.<patch>.
-        // First release 2026:
-        // 2026.1.0. versionCode = year*10000 + major*100 + minor.
-        versionCode = 20260100
-        versionName = "2026.1.0"
+        // First release 2026: 2026.1.0; patch release 2026.1.1.
+        // versionCode = year*10000 + major*100 + minor*10 + patch.
+        versionCode = 20260101
+        versionName = "2026.1.1"
 
         testInstrumentationRunner = "io.github.alexolvin.partypad.PartyPadTestRunner"
         // clearPackageData=false (P1): T-P1-7 needs the persistent app DB to survive

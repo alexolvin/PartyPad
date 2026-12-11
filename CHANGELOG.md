@@ -5,7 +5,11 @@ All notable changes to this project are documented in this file.
 Versions follow the project scheme `<year>.<major>.<minor>.<patch>` (Tesla-style),
 not strict SemVer. The scheme is described in the project's contribution docs.
 
-## [Unreleased]
+## [2026.1.1] - 2026-12-11
+
+Patch release: the same feature set as the unreleased snapshot, without monetization
+and with optional signing configuration (a checkout without a local keystore builds
+too).
 
 ### Removed
 

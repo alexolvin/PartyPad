@@ -398,7 +398,7 @@ object ThemeTokens {
     val settingsBgSwatchBorderDp = 1.dp
     val settingsBgBorderAlpha = 0.35f
 
-    // --- Settings screen design (DS4 §3, sample .agent/design/settings.jpg) --
+    // --- Settings screen design (DS4 §3, sample kept locally) --
     val settingsTopBarRowDp = 56.dp
     val settingsTopBarTitleSp = 26.sp
     val settingsTopBarBackDp = 28.dp

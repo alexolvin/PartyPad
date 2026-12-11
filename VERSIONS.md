@@ -97,4 +97,3 @@ time (see `tools/fixtures/MANIFEST.json` → `versions`).
 |----------|----------------------------------------|------------------------------------------------|
 | debug    | `io.github.alexolvin.partypad.debug`   | `app/build/outputs/apk/debug/app-debug.apk`    |
 | release  | `io.github.alexolvin.partypad`         | `app/build/outputs/bundle/release/app-release.aab` (store) / `app/build/outputs/apk/release/app-release.apk` (device) |
-
