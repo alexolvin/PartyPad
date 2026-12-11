@@ -163,7 +163,7 @@
     <string name="settings_bg_cd_image_5">Фон 5</string>
     <string name="settings_data_export">Экспорт настроек</string>
     <string name="settings_data_import">Импорт настроек</string>
-    <string name="editor_feedback_link">Сообщить об ошибке или предложить улучшение</string>
+    <string name="editor_feedback_link">Предложите улучшение!</string>
     <string name="feedback_subject">PartyPad %1$s — отзыв</string>
     <string name="feedback_body">Версия приложения: %1$s\nAndroid: %2$s\nУстройство: %3$s\nЯзык: %4$s\n\n</string>
 </resources>

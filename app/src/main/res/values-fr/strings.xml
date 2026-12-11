@@ -139,7 +139,7 @@
     <string name="settings_bg_cd_image_5">Arrière-plan 5</string>
     <string name="settings_data_export">Exporter les paramètres</string>
     <string name="settings_data_import">Importer les paramètres</string>
-    <string name="editor_feedback_link">Signaler un bug ou proposer une amélioration</string>
+    <string name="editor_feedback_link">Proposez une amélioration !</string>
     <string name="feedback_subject">PartyPad %1$s — retour</string>
     <string name="feedback_body">Version de l\'application : %1$s\nAndroid : %2$s\nAppareil : %3$s\nLangue : %4$s\n\n</string>
 </resources>

@@ -80,7 +80,7 @@ fun feedbackClick(context: Context) {
 
 /**
  * DS4 §5.2: the small accent-coloured text link at the bottom of the tile
- * editor («Сообщить об ошибке или предложить улучшение») — the second of the
+ * editor («Предложите улучшение!») — the second of the
  * two feedback locations, the settings row being the first (§3).
  */
 @Composable

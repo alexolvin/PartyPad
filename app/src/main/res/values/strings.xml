@@ -157,7 +157,7 @@
     <string name="settings_bg_cd_image_5">Background 5</string>
     <string name="settings_data_export">Export settings</string>
     <string name="settings_data_import">Import settings</string>
-    <string name="editor_feedback_link">Report a bug or suggest an improvement</string>
+    <string name="editor_feedback_link">Suggest an improvement!</string>
     <string name="feedback_subject">PartyPad %1$s — feedback</string>
     <string name="feedback_body">App version: %1$s\nAndroid: %2$s\nDevice: %3$s\nLanguage: %4$s\n\n</string>
 </resources>

@@ -136,7 +136,7 @@
     <string name="settings_bg_cd_image_5">Arka plan 5</string>
     <string name="settings_data_export">Ayarları dışa aktar</string>
     <string name="settings_data_import">Ayarları içe aktar</string>
-    <string name="editor_feedback_link">Hata bildir veya iyileştirme öner</string>
+    <string name="editor_feedback_link">Bir iyileştirme önerin!</string>
     <string name="feedback_subject">PartyPad %1$s — geri bildirim</string>
     <string name="feedback_body">Uygulama sürümü: %1$s\nAndroid: %2$s\nCihaz: %3$s\nDil: %4$s\n\n</string>
 </resources>

@@ -142,7 +142,7 @@
     <string name="settings_bg_cd_image_5">Фон 5</string>
     <string name="settings_data_export">Експорт налаштувань</string>
     <string name="settings_data_import">Імпорт налаштувань</string>
-    <string name="editor_feedback_link">Повідомити про помилку або запропонувати покращення</string>
+    <string name="editor_feedback_link">Запропонуйте покращення!</string>
     <string name="feedback_subject">PartyPad %1$s — відгук</string>
     <string name="feedback_body">Версія застосунку: %1$s\nAndroid: %2$s\nПристрій: %3$s\nМова: %4$s\n\n</string>
 </resources>
