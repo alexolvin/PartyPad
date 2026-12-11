@@ -662,7 +662,8 @@ private fun InfoCard() {
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = stringResource(R.string.settings_version_line, BuildConfig.VERSION_NAME),
+                text = stringResource(R.string.settings_version_line, BuildConfig.VERSION_NAME) +
+                    " · GPL-3.0",
                 color = palette.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
