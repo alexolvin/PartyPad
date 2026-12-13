@@ -22,6 +22,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
 import java.util.Locale
+import java.util.zip.ZipInputStream
 
 /**
  * The `.ppad` export/import facade (UX3 §2): one place that turns the tile
@@ -106,6 +107,7 @@ class PpadBackup(
                     fadeInMs = tile.fadeInMs,
                     fadeOutMs = tile.fadeOutMs,
                     gainDbX10 = tile.gainDbX10,
+                    eqDbX10 = tile.eqDbX10,
                     photo = photoName,
                     track = trackEntry,
                 )
@@ -192,6 +194,34 @@ class PpadBackup(
         substringAfterLast('.', "").lowercase(Locale.ROOT).takeIf { it.isNotEmpty() }
 
     // --- Import (2.3) ---------------------------------------------------------
+
+    /**
+     * EQ1 (owner 2026-12-13): the archive format version of [uri] without
+     * importing it. The Settings import appends a «this backup predates the
+     * equalizer» note when the document is v1–v2 — their manifests carry no
+     * `eq_db_x10` at all, so the zero EQ after such an import is the file's
+     * content, not a lost setting. The manifest is the archive's first entry,
+     * so the sequential zip read stops right after it; `null` when the
+     * document cannot be opened or its manifest does not parse (the note is a
+     * hint, never an import failure).
+     */
+    suspend fun peekFormatVersion(uri: Uri): Int? = withContext(Dispatchers.IO) {
+        try {
+            openImportStream(uri).use { input ->
+                ZipInputStream(input.buffered()).use { zip ->
+                    val entry = zip.nextEntry
+                        ?: return@withContext null
+                    if (entry.name != PpadArchive.MANIFEST_NAME) return@withContext null
+                    val manifest = org.json.JSONObject(String(zip.readBytes(), Charsets.UTF_8))
+                    manifest.optInt("format_version", -1).takeIf { it > 0 }
+                }
+            }
+        } catch (t: Throwable) {
+            if (t is CancellationException) throw t
+            Log.w(TAG, "peekFormatVersion: unreadable document, uri=$uri", t)
+            null
+        }
+    }
 
     /** Imports the document [uri] (an ACTION_OPEN_DOCUMENT target); returns the
      *  number of tile rows replaced. Throws [PpadException] on any rejection. */
@@ -385,6 +415,10 @@ class PpadBackup(
         fadeInMs = fadeInMs.coerceIn(Tunables.fadeInMinMs, Tunables.fadeInMaxMs),
         fadeOutMs = fadeOutMs.coerceIn(Tunables.fadeOutMinMs, Tunables.fadeOutMaxMs),
         gainDbX10 = gainDbX10.coerceIn(Tunables.gainMinDbX10, Tunables.gainMaxDbX10),
+        // UX12 §2: the parse-time clamp already ran in toManifest; this is the
+        // belt-and-braces next to the gain clamp for programmatically built
+        // manifests (200 → 120).
+        eqDbX10 = eqDbX10.map { it.coerceIn(Tunables.eqMinDbX10, Tunables.eqMaxDbX10) },
         updatedAt = System.currentTimeMillis(),
     )
 

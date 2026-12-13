@@ -5,6 +5,58 @@ All notable changes to this project are documented in this file.
 Versions follow the project scheme `<year>.<major>.<minor>.<patch>` (Tesla-style),
 not strict SemVer. The scheme is described in the project's contribution docs.
 
+## [2026.1.4] - 2026-12-13
+
+Fix release: the owner's «кадрирование снова сломано» complaint (CROP1). The
+crop screen opens with the whole photo on screen and pans freely — no
+instant crop — and «Готово» stores the framed region as the tile's Cover
+transform. The tile photo's base draw alignment is fixed with it, so the
+framed region renders identically in the tile, the editor preview and the
+crop screen.
+
+### Fixed
+
+- Crop screen (`PhotoCropActivity` / `CropScreen`): a fresh tile opens at
+  1× with the whole photo visible; one-finger pan moves the photo instead
+  of cropping it on the spot; «Готово» maps the framed region back to the
+  stored Cover transform (editing scale ÷ max cover).
+- `PhotoCropActivity.onDone` clamped the stored offset with the default
+  cover fractions (1, 1) instead of the photo's own cover fractions in the
+  frame aspect, over-clamping saturated pans.
+- `TileCard` photo layer: `ContentScale.Crop` anchored the cover draw to
+  the start edge of a full-size view, so any stored offset shifted the
+  photo by half its overflow relative to the crop screen. The view is now
+  the explicit centred cover box (`requiredSize`, the UX9 precedent), which
+  Crop fills exactly — tile, editor preview and crop screen draw the same
+  region (Ux6 band SSIM: TL 0.9999, TR 1.0, BL 1.0, BR 0.9996).
+
+### Added
+
+- `Crop1PanProbeTest`: the crop-screen pan and clamp probe (CROP1).
+- `Ux6CropSsimTest` extended: every photo corner reaches the frame centre
+  at 1× and all three renders match on the pure-photo band (SSIM ≥ 0.90).
+
+## [2026.1.3] - 2026-12-13
+
+Patch release: the owner's «the equalizer settings do not import» complaint.
+The save → export → import chain was proven correct on the current build; the
+loss only happens for archives older than the equalizer feature, and the
+import now says so instead of leaving the flat bands unexplained.
+
+### Fixed
+
+- Importing a `.ppad` of format v1–v2 (created before the equalizer, UX12):
+  the result message carries the cause — «this file predates the equalizer —
+  its tiles carry no EQ settings» — after «Imported N tiles»
+  (`PpadBackup.peekFormatVersion` reads the manifest format version without a
+  full import; the note is rendered in all 11 locales; v3+ messages unchanged).
+- The `.ppad` round-trip test now covers the equalizer: the row signature
+  includes `eqDbX10` and a non-default EQ travels through export → import
+  (`PpadBackupTest.tpp1RoundTrip`); the import-side clamp of out-of-range
+  values has its own test (`tppImportClampsOutOfRange`); the NEWER_VERSION
+  rejection uses format 4 (the current format is 3 since UX12);
+  `tppPeekFormatVersion` covers v3 / v2 / v1 / unreadable documents.
+
 ## [2026.1.2] - 2026-12-13
 
 Patch release: the `.ppad` import fixes (legacy formats, One UI access), the

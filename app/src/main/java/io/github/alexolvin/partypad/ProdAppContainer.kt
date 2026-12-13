@@ -30,6 +30,7 @@ class ProdAppContainer(private val context: Context) : AppContainer {
                 AppMigrations.V4_TO_V5,
                 AppMigrations.V5_TO_V6,
                 AppMigrations.V6_TO_V7,
+                AppMigrations.V7_TO_V8,
             )
             .build()
     }

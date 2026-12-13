@@ -32,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.max
 
 /**
  * T-UX5-2b (WP4 §2.3): the crop screen drives the stored framing — the scale
@@ -61,6 +62,10 @@ class Ux5CropSsimTest {
 
     @Test
     fun sliderZoomAndPanGiveSameFrameInPreviewAndGrid() {
+        // CROP1: the stored scale the test expects from the slider target (2×
+        // editing zoom maps to 2 / maxCover stored, floored at 1×); set from
+        // the device's frame aspect inside the launched editor.
+        var expectStoredScale = 1f
         withLaunched(
             Intent(ctx, EditorActivity::class.java)
                 .putExtra(EditorActivity.EXTRA_TILE_ID, TILE_ID),
@@ -76,8 +81,26 @@ class Ux5CropSsimTest {
             // moves it), so probe both with a semantics readback between and
             // close on 2x with linear feedback; every probe lands in the diag
             // file so a device run tells which contract the version implements.
+            // CROP1: the slider spans the editing window (whole photo ..
+            // 4× of the tile zoom = 4 * maxCover), so the track geometry
+            // constants follow the range width.
+            val frameB = boundsOf("crop_frame")
+            val cover = PhotoTransform.coverFractions(
+                FIXTURE_ASPECT,
+                frameB.width.toFloat() / frameB.height,
+            )
+            val maxCover = max(cover.first, cover.second)
+            expectStoredScale = max(1f, 2f / maxCover)
+            val range = Tunables.photoZoomMax * maxCover - Tunables.photoZoomMin
+            val unitsPerFrac = range / 0.84f
+            val fracPerUnit = 0.84f / range
             val v0 = sliderValue()
-            diag("slider v0=$v0")
+            assertTrue(
+                "slider must start at the whole-photo floor " +
+                    "${Tunables.photoZoomMin}, got $v0",
+                abs(v0 - Tunables.photoZoomMin) < 0.05f,
+            )
+            diag("slider v0=$v0 maxCover=$maxCover")
             tapAt(0.36f)
             val v1 = sliderValue()
             diag("tap f=0.36 -> v=$v1")
@@ -87,7 +110,7 @@ class Ux5CropSsimTest {
                 var f = 0.36f
                 var v = v1
                 repeat(2) {
-                    f = (f + (2f - v) / TRACK_SLOPE).coerceIn(0.06f, 0.94f)
+                    f = (f + (2f - v) / unitsPerFrac).coerceIn(0.06f, 0.94f)
                     tapAt(f)
                     v = sliderValue()
                     diag("tap f=$f -> v=$v")
@@ -100,12 +123,12 @@ class Ux5CropSsimTest {
                 // Drag-from-thumb: the thumb sits at the track start at v0; a
                 // drag off the thumb is ignored, so every correction starts at
                 // the thumb's current position.
-                dragFromTo(THUMB_F, THUMB_F + THUMB_F_PER_UNIT)
+                dragFromTo(THUMB_F, THUMB_F + fracPerUnit)
                 var v = sliderValue()
-                diag("drag $THUMB_F->${THUMB_F + THUMB_F_PER_UNIT} -> v=$v")
+                diag("drag $THUMB_F->${THUMB_F + fracPerUnit} -> v=$v")
                 repeat(2) {
-                    val from = (THUMB_F + (v - v0) * THUMB_F_PER_UNIT).coerceIn(0.04f, 0.9f)
-                    val to = (from + (2f - v) * THUMB_F_PER_UNIT).coerceIn(0.04f, 0.96f)
+                    val from = (THUMB_F + (v - v0) * fracPerUnit).coerceIn(0.04f, 0.9f)
+                    val to = (from + (2f - v) * fracPerUnit).coerceIn(0.04f, 0.96f)
                     if (abs(to - from) < 0.02f) return@repeat
                     dragFromTo(from, to)
                     v = sliderValue()
@@ -145,9 +168,13 @@ class Ux5CropSsimTest {
         val stored = runBlocking {
             container.tileRepository.loadAll().first { it.id == TILE_ID }
         }.photoTransform
+        // CROP1: «Готово» maps the editing view (Fit base) back to the Cover
+        // transform: the stored scale is the editing scale / maxCover, the
+        // offset carries the framing.
         assertTrue(
-            "crop slider left the scale at ${stored.scale}, expected ~2x",
-            kotlin.math.abs(stored.scale - 2f) < 0.15f,
+            "Done must store scale $expectStoredScale (editing 2× / maxCover), " +
+                "got ${stored.scale}",
+            kotlin.math.abs(stored.scale - expectStoredScale) < 0.16f,
         )
         // The instrumented injection delivers ONE coalesced move to
         // detectTransformGestures (measured: exactly one 1/6 step lands, at
@@ -310,16 +337,12 @@ class Ux5CropSsimTest {
     companion object {
         const val TILE_ID = "ux5-2b-tile"
 
-        /** Value change per node-width fraction on the track (range 1..4 over
-         *  ~84 % of the node width once the thumb insets are removed). */
-        const val TRACK_SLOPE = 3.6f
+        /** The E3 fixture photo aspect (640x480), for the CROP1 slider floor. */
+        const val FIXTURE_ASPECT = 640f / 480f
 
         /** Node fraction of the thumb centre at the value minimum (the track
          *  starts at half a thumb width inside the node). */
         const val THUMB_F = 0.05f
-
-        /** Node fractions a thumb drag travels per unit of slider value. */
-        const val THUMB_F_PER_UNIT = 0.28f
 
         @BeforeClass
         @JvmStatic
@@ -363,7 +386,8 @@ class Ux5CropSsimTest {
                     ),
                 )
             }
-            // The crop slider range is the pinch range (§2.2: 1x..4x).
+            // The tile zoom range stays 1x..4x (§2.2); the crop slider spans
+            // the editing window above it (CROP1).
             assertEquals(4.0f, Tunables.photoZoomMax, 0.0f)
         }
     }

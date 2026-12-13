@@ -30,6 +30,11 @@ class TileGainClampTest {
         fadeInMs = 0,
         fadeOutMs = 0,
         gainDbX10 = gainDbX10,
+        eqBand0DbX10 = 0,
+        eqBand1DbX10 = 0,
+        eqBand2DbX10 = 0,
+        eqBand3DbX10 = 0,
+        eqBand4DbX10 = 0,
         updatedAt = 0L,
     )
 

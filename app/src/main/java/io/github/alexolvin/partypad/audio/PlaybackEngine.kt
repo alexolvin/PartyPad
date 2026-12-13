@@ -18,6 +18,7 @@ import io.github.alexolvin.partypad.domain.PlaybackState
 import io.github.alexolvin.partypad.domain.PlaybackStateMachine.transition
 import io.github.alexolvin.partypad.domain.PlaybackUiState
 import io.github.alexolvin.partypad.domain.Tile
+import io.github.alexolvin.partypad.domain.eqDbX10Array
 import io.github.alexolvin.partypad.domain.hasAudio
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -285,11 +286,19 @@ class PlaybackEngine(
     private var liveGainSink: LiveGainSink? = null
 
     /**
-     * UX8 §2: the player whose renderers factory owns [liveGainSink]. The sink
-     * slot is single and every [startActive] overwrites it, so a displaced
-     * player's release (the grid fade completing after the preview started)
-     * must NOT null it — that is what silenced the editor's volume slider
-     * (owner scenario). [stopAndRelease] nulls the sink only for its owner.
+     * UX12 §2: the [LiveEqSink] of the ACTIVE player's renderers factory — the
+     * same factory and the same owner as [liveGainSink] (one capture hook in
+     * [PlayerFactory.create] yields both), captured and cleared with it.
+     */
+    private var liveEqSink: LiveEqSink? = null
+
+    /**
+     * UX8 §2: the player whose renderers factory owns [liveGainSink] and
+     * [liveEqSink]. The sink slots are single and every [startActive] overwrites
+     * them, so a displaced player's release (the grid fade completing after the
+     * preview started) must NOT null them — that is what silenced the editor's
+     * volume slider (owner scenario). [stopAndRelease] nulls the sinks only for
+     * their owner.
      */
     private var liveGainSinkOwner: ExoPlayer? = null
 
@@ -297,6 +306,10 @@ class PlaybackEngine(
      *  exactly one TileGainProcessor (per-instance val), so the factory id
      *  identifies the processor that receives the PCM buffers. */
     private fun sinkDesc(s: LiveGainSink?): String =
+        s?.let { "id${System.identityHashCode(it)}/${it.javaClass.simpleName}" } ?: "null"
+
+    /** Same identity log for the [LiveEqSink] slot (UX12 §2). */
+    private fun sinkDesc(s: LiveEqSink?): String =
         s?.let { "id${System.identityHashCode(it)}/${it.javaClass.simpleName}" } ?: "null"
 
     var onOpenEditor: ((Tile) -> Unit)? = null
@@ -428,6 +441,33 @@ class PlaybackEngine(
         Diagnostics.log(
             "ux8 retargetLiveGain: tile=$tileId gain=$gainDbX10" +
                 " sink=${sinkDesc(sink)} processorTarget=${sink.liveGainDbX10}",
+        )
+        return true
+    }
+
+    /**
+     * UX12 §2: retarget the live equalizer bands of the sound playing right
+     * now — the same owner rule as [retargetLiveGain] (the editor preview or
+     * the same tile's own grid clip). Returns false when a DIFFERENT tile's
+     * clip plays or nothing plays; then the panel only edits the draft and the
+     * next player starts with it.
+     */
+    fun retargetLiveEq(tileId: String, eqDbX10: IntArray): Boolean {
+        if (currentTile?.id != PREVIEW_TILE_ID && currentTile?.id != tileId) {
+            return false
+        }
+        val sink = liveEqSink
+        if (sink == null) {
+            Diagnostics.log(
+                "ux12 retargetLiveEq: tile=$tileId bands=${eqDbX10.joinToString()}" +
+                    " sink=null active=${currentTile?.id} -> no-op",
+            )
+            return false
+        }
+        sink.setEqDbX10(eqDbX10)
+        Diagnostics.log(
+            "ux12 retargetLiveEq: tile=$tileId bands=${eqDbX10.joinToString()}" +
+                " sink=${sinkDesc(sink)}",
         )
         return true
     }
@@ -597,10 +637,18 @@ class PlaybackEngine(
         // UX7 §4: clamp the stored gain into the −5…+10 dB range (belt-and-
         // braces next to the read-time clamp in TileMappers); UX7 §4.6: capture
         // the factory's gain sink so the editor can retarget it mid-play.
+        // UX12 §2: the EQ bands are clamped into the ±12 dB range the same way
+        // and travel to the EQ processor BEFORE the gain in the chain; the EQ
+        // sink is captured next to the gain sink from the same hook.
         val player = PlayerFactory.create(
             context,
             tile.gainDbX10.coerceIn(Tunables.gainMinDbX10, Tunables.gainMaxDbX10),
-            onRenderers = { liveGainSink = it as? LiveGainSink },
+            tile.eqDbX10Array().map { it.coerceIn(Tunables.eqMinDbX10, Tunables.eqMaxDbX10) }
+                .toIntArray(),
+            onRenderers = {
+                liveGainSink = it as? LiveGainSink
+                liveEqSink = it as? LiveEqSink
+            },
         )
         // UX8 §2: onRenderers ran synchronously inside create(), so the sink
         // captured above belongs to THIS player — record the ownership before
@@ -752,9 +800,11 @@ class PlaybackEngine(
         // owns it. A displaced player (the grid clip fading out after the
         // preview started) must not kill the CURRENT player's live gain —
         // its factory's sink was already replaced by the fresh startActive.
+        // UX12 §2: the EQ sink shares the same owner slot and clears with it.
         if (player != null && player === liveGainSinkOwner) {
             liveGainSink = null
             liveGainSinkOwner = null
+            liveEqSink = null
         }
         Diagnostics.log(
             "ux8 stopAndRelease: player=id${player?.let { System.identityHashCode(it) } ?: "null"}" +

@@ -1,5 +1,7 @@
 package io.github.alexolvin.partypad.ui.editor
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -30,22 +32,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import io.github.alexolvin.partypad.R
 import io.github.alexolvin.partypad.config.ThemeTokens
 import io.github.alexolvin.partypad.config.Tunables
 import io.github.alexolvin.partypad.domain.PhotoTransform
 import io.github.alexolvin.partypad.media.PhotoBounds
 import java.io.File
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -57,6 +60,19 @@ import kotlin.math.min
  * SAME normalised mapping as the grid tile and the editor preview (centred zoom
  * + offset relative to the content box), so the framed region is exactly what
  * the tile will show; the file itself is never cropped (§2.2).
+ *
+ * CROP1 (owner: «не нужно сразу обрезать … возможность перемещения вверх-вниз»):
+ * the editing view draws the photo into a [Canvas] with explicit Fit geometry —
+ * at its zoom floor the WHOLE photo sits uncut inside the frame and one finger
+ * moves it (a Cover base draw cannot do that: the painter clips its draw to the
+ * view bounds, so scaling a Cover draw below 1× shows less photo, not more; and
+ * on device AsyncImage + graphicsLayer showed only a centred window of the Fit
+ * draw). The editing scale runs `maxCover` times the stored scale: at
+ * `scale = storedScale * maxCover` the draw equals the tile's Cover draw of the
+ * same stored transform pixel-for-pixel (that is the view a reopened saved
+ * framing shows, and the one the SSIM tests compare); «Готово» maps the editing
+ * view back to the Cover transform of the region the frame was centred on, so
+ * the tile stays fully covered by the part the owner framed.
  */
 @Composable
 fun CropScreen(
@@ -79,6 +95,15 @@ fun CropScreen(
     } else {
         1f to 1f
     }
+    // CROP1: the editing zoom window. The Fit base draw equals the Cover base
+    // draw (the tile render) at editing scale = storedScale * maxCover, so the
+    // editing scale runs maxCover times the stored range; the clamp below works
+    // in editing units with the Cover fractions divided by maxCover, which are
+    // exactly the tile's offset bounds at the matching stored scale.
+    val maxCover = max(cover.first, cover.second)
+    val editZoomMax = Tunables.photoZoomMax * maxCover
+    val editCoverX = cover.first / maxCover
+    val editCoverY = cover.second / maxCover
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -130,8 +155,10 @@ fun CropScreen(
                                         offsetX = t.offsetX + pan.x / frameW,
                                         offsetY = t.offsetY + pan.y / frameH,
                                     ),
-                                    cover.first,
-                                    cover.second,
+                                    editCoverX,
+                                    editCoverY,
+                                    Tunables.photoZoomMin,
+                                    editZoomMax,
                                 ),
                             )
                         }
@@ -150,27 +177,43 @@ fun CropScreen(
                             // the same fill the grid tile and the preview show.
                             .background(MaterialTheme.colorScheme.surface)
                             .testTag("crop_frame"),
+                    )
+                    // CROP1: the photo draws through this Canvas with explicit
+                    // geometry (device-proven: AsyncImage + graphicsLayer showed
+                    // only a centred window of the Fit draw, never the whole
+                    // photo at the editing floor). At editing scale 1 the whole
+                    // photo sits inside the frame; at
+                    // scale = storedScale * maxCover the draw equals the tile's
+                    // Cover draw of the stored transform pixel-for-pixel.
+                    val bmp = remember(photoFile) { decodeSampled(photoFile) }
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("crop_photo"),
                     ) {
-                        // clip = false: the photo overflows the frame like the
-                        // dimmed backdrop, while inside the frame the mapping is
-                        // pixel-identical to the tile render.
-                        AsyncImage(
-                            model = photoFile,
-                            contentDescription = null,
-                            // UX6 §2: Cover base draw — identical to the tile and
-                            // the preview render of the stored transform.
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .testTag("crop_photo")
-                                .graphicsLayer {
-                                    scaleX = transform.scale
-                                    scaleY = transform.scale
-                                    translationX = transform.offsetX * frameW
-                                    translationY = transform.offsetY * frameH
-                                    clip = false
-                                },
-                        )
+                        if (bmp != null) {
+                            val pa = bmp.width.toFloat() / bmp.height
+                            // Fit base size: the photo inside the frame at 1×.
+                            val fw0 = min(frameW, frameH * pa)
+                            val fh0 = fw0 / pa
+                            val w = fw0 * transform.scale
+                            val h = fh0 * transform.scale
+                            val cx = left + frameW / Tunables.halfDivisor +
+                                transform.offsetX * frameW
+                            val cy = top + frameH / Tunables.halfDivisor +
+                                transform.offsetY * frameH
+                            drawImage(
+                                image = bmp.asImageBitmap(),
+                                srcOffset = IntOffset.Zero,
+                                srcSize = IntSize(bmp.width, bmp.height),
+                                dstOffset = IntOffset(
+                                    (cx - w / Tunables.halfDivisor).toInt(),
+                                    (cy - h / Tunables.halfDivisor).toInt(),
+                                ),
+                                dstSize = IntSize(w.toInt(), h.toInt()),
+                                filterQuality = FilterQuality.High,
+                            )
+                        }
                     }
                 }
                 // The dim ring around the frame (outside = dimmed photo) + the
@@ -198,17 +241,24 @@ fun CropScreen(
                 }
             }
         }
-        // §2.2: the scale slider 1×..4× — duplicates the pinch, broker-driven.
+        // §2.2: the scale slider — duplicates the pinch, broker-driven; its
+        // range is the editing window (whole photo .. 4× of the tile zoom).
         var sliderScale by remember(transform) { mutableFloatStateOf(transform.scale) }
         Slider(
             value = sliderScale,
             onValueChange = {
                 sliderScale = it
                 onTransformChange(
-                    PhotoTransform.clamp(transform.copy(scale = it), cover.first, cover.second),
+                    PhotoTransform.clamp(
+                        transform.copy(scale = it),
+                        editCoverX,
+                        editCoverY,
+                        Tunables.photoZoomMin,
+                        editZoomMax,
+                    ),
                 )
             },
-            valueRange = Tunables.photoZoomMin..Tunables.photoZoomMax,
+            valueRange = Tunables.photoZoomMin..editZoomMax,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("crop_slider"),
@@ -235,4 +285,19 @@ fun CropScreen(
             }
         }
     }
+}
+
+/** Decodes [file] for the crop Canvas, sampling down so the longest side stays
+ *  at or below [maxDim] px (a full-res 12 MP decode is not worth the heap on a
+ *  transient screen; the SSIM metric blurs before comparing anyway). */
+private fun decodeSampled(file: File, maxDim: Int = 2048): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) > maxDim) sample *= 2
+    return BitmapFactory.decodeFile(
+        file.absolutePath,
+        BitmapFactory.Options().apply { inSampleSize = sample },
+    )
 }

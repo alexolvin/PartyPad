@@ -41,6 +41,7 @@
         <item quantity="many">%1$d tuiles importées</item>
         <item quantity="other">%1$d tuiles importées</item>
     </plurals>
+    <string name="settings_backup_import_pre_eq">Ce fichier est antérieur à l\'égalisation — les tuiles ne portent aucun réglage d\'égalisation</string>
     <string name="settings_backup_confirm">Les tuiles et les paramètres actuels seront remplacés</string>
     <string name="settings_backup_confirm_replace">Remplacer</string>
     <string name="settings_backup_confirm_cancel">Annuler</string>
@@ -86,6 +87,11 @@
     <string name="editor_waveform_start_plus">Début +0.1 s</string>
     <string name="editor_waveform_end_minus">Fin −0.1 s</string>
     <string name="editor_waveform_end_plus">Fin +0.1 s</string>
+    <!-- UX12 §1: the «^» buttons jump a boundary to the playback position. -->
+    <string name="editor_waveform_start_set">Placer le début à la position de lecture</string>
+    <string name="editor_waveform_end_set">Placer la fin à la position de lecture</string>
+    <!-- UX12 §2: EQ slider contentDescription — band label and the value in dB. -->
+    <string name="editor_eq_band">Bande d\'égalisation %1$s : %2$.1f dB</string>
     <string name="editor_waveform_unavailable">Forme d\'onde indisponible</string>
     <string name="editor_waveform_handle_start">Poignée de début</string>
     <string name="editor_waveform_handle_end">Poignée de fin</string>

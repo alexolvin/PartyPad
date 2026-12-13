@@ -229,7 +229,7 @@ object PpadArchive {
         return name.split('/').none { it == ".." || it.isEmpty() }
     }
 
-    private const val MANIFEST_NAME = "manifest.json"
+    const val MANIFEST_NAME = "manifest.json"
     private const val FORMAT_VERSION_MIN = 1
     private const val BUF_SIZE = 16 * 1024
 }

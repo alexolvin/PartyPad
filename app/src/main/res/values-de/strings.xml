@@ -38,6 +38,7 @@
         <item quantity="one">Importiert: %1$d Kachel</item>
         <item quantity="other">Importiert: %1$d Kacheln</item>
     </plurals>
+    <string name="settings_backup_import_pre_eq">Diese Datei ist älter als der EQ — die Kacheln tragen keine EQ-Einstellungen</string>
     <string name="settings_backup_confirm">Aktuelle Kacheln und Einstellungen werden ersetzt</string>
     <string name="settings_backup_confirm_replace">Ersetzen</string>
     <string name="settings_backup_confirm_cancel">Abbrechen</string>
@@ -83,6 +84,11 @@
     <string name="editor_waveform_start_plus">Start +0.1 s</string>
     <string name="editor_waveform_end_minus">Ende −0.1 s</string>
     <string name="editor_waveform_end_plus">Ende +0.1 s</string>
+    <!-- UX12 §1: the «^» buttons jump a boundary to the playback position. -->
+    <string name="editor_waveform_start_set">Start auf Wiedergabeposition setzen</string>
+    <string name="editor_waveform_end_set">Ende auf Wiedergabeposition setzen</string>
+    <!-- UX12 §2: EQ slider contentDescription — band label and the value in dB. -->
+    <string name="editor_eq_band">EQ-Band %1$s: %2$.1f dB</string>
     <string name="editor_waveform_unavailable">Waveform nicht verfügbar</string>
     <string name="editor_waveform_handle_start">Start-Griff</string>
     <string name="editor_waveform_handle_end">End-Griff</string>

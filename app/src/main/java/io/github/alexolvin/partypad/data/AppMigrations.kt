@@ -12,6 +12,23 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 object AppMigrations {
 
     /**
+     * v7 → v8 (UX12 §2): the five per-band equalizer columns join `tiles`,
+     * one INTEGER per band (band order = Tunables.eqBandFreqsHz), each with
+     * 0 (silence) as the default — existing tiles keep sounding byte-identical
+     * after the migration. Plain ADD COLUMN ×5: no table rebuild, every other
+     * column and the unique position index stay untouched.
+     */
+    val V7_TO_V8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            (0 until 5).forEach { band ->
+                db.execSQL(
+                    "ALTER TABLE `tiles` ADD COLUMN `eq_db_x10_$band` INTEGER NOT NULL DEFAULT 0",
+                )
+            }
+        }
+    }
+
+    /**
      * v6 → v7 (DS1 §2.3, owner decision 2026-12-09): the nine-key palette is
      * reduced to four (blue, pink, orange, grey). The pre-DS1 keys migrate per
      * the owner table: indigo/violet/teal → blue, red → pink, green → grey;

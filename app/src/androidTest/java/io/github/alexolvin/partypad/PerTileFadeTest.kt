@@ -178,7 +178,7 @@ class PerTileFadeTest {
 
     private fun installHook() {
         PlaybackEventObserverProvider.observer = rec
-        RenderersFactoryProvider.factoryFor = { c, g -> DebugRenderersFactory(c, g) }
+        RenderersFactoryProvider.factoryFor = { c, g, eq -> DebugRenderersFactory(c, g, eq) }
     }
 
     private fun uninstallHook() {

@@ -92,6 +92,9 @@ object ThemeTokens {
         val editorCardOutline: Color,
         val editorSliderInactive: Color,
         val editorSliderThumb: Color,
+        /** The round EQ thumb: light in the dark theme so it does not blend
+         *  into the dark panel (owner, 2026-12-13). */
+        val editorEqThumb: Color,
         val editorSliderValueInk: Color,
         /** ICON1b §4: the check tint pinned per theme — the dark palette sets
          *  white (mockup); null falls back to the luminance rule of
@@ -173,6 +176,7 @@ object ThemeTokens {
         editorCardOutline = Color(0xFF2D2F3E),
         editorSliderInactive = Color(0xFF2F3044),
         editorSliderThumb = Color(0xFF151724),
+        editorEqThumb = Color(0xFFECEAF2),
         editorSliderValueInk = Color(0xFFECEAF2),
         editorColorCheckInk = Color.White,
         fieldText = Color.White,
@@ -227,6 +231,7 @@ object ThemeTokens {
         editorCardOutline = Color(0xFFD9D6E3),
         editorSliderInactive = Color(0xFFD9D6E3),
         editorSliderThumb = Color(0xFF151724),
+        editorEqThumb = Color(0xFF151724),
         editorSliderValueInk = Color(0xFFECEAF2),
         fieldText = Color(0xFF1D1B20),
         playingButtonFill = Color.Black.copy(alpha = 0.45f),
@@ -487,6 +492,8 @@ object ThemeTokens {
     val settingsBgCheckDp = 20.dp
     val settingsBgSwatchBorderDp = 1.dp
     val settingsBgBorderAlpha = 0.35f
+    /** Owner 2026-12-13: the name label under each swatch — small gap. */
+    val settingsBgSwatchLabelGapDp = 3.dp
 
     // --- Settings screen design (DS4 §3, sample kept locally) --
     val settingsTopBarRowDp = 56.dp
@@ -670,6 +677,24 @@ object ThemeTokens {
     val editorRegulatorValueSp = 14.sp
     /** §3.6: gap between the regulator label and its track. */
     val editorRegulatorLabelGapDp = 4.dp
+
+    // --- UX12 §2: the editor equalizer panel ---------------------------------
+    /** Height of the five vertical EQ tracks — tall enough for the 0.5 dB
+     *  step grid to be draggable by finger, short enough for the panel to sit
+     *  under the regulators without crowding the feedback link. */
+    val editorEqTrackHeightDp = 120.dp
+    /** Thickness of the EQ track line (thin, as the mockup). */
+    val editorEqTrackWidthDp = 4.dp
+    /** Corner rounding of the EQ track and of its accent fill. */
+    val editorEqTrackCornerDp = 2.dp
+    /** Gap between the five EQ slider columns. */
+    val editorEqBandGapDp = 8.dp
+    /** Gap between the scale column (+12 / 0 / −12) and the first slider. */
+    val editorEqScaleGapDp = 8.dp
+    /** Gap between the track bottom and the frequency label. */
+    val editorEqLabelGapDp = 4.dp
+    /** Width reserved for the scale column (+12 / 0 / −12 texts). */
+    val editorEqScaleWidthDp = 32.dp
 
     /**
      * DS3 §3.3: the colour-cell check tint — white on dark fills, dark on

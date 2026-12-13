@@ -87,7 +87,7 @@ class PlayIsolationLadderTest {
     @Test
     fun d_factoryTee() {
         runStep("d_tee", {
-            RenderersFactoryProvider.factoryFor = { c, g -> DebugRenderersFactory(c, g) }
+            RenderersFactoryProvider.factoryFor = { c, g, eq -> DebugRenderersFactory(c, g, eq) }
             PlayerFactory.create(ctx)
         }, assetUri)
     }
@@ -98,7 +98,7 @@ class PlayIsolationLadderTest {
         var ok = 0
         val detail = StringBuilder()
         for (i in 0 until RUNS) {
-            RenderersFactoryProvider.factoryFor = { c, g -> DebugRenderersFactory(c, g) } // engine path uses the Tee, as the app
+            RenderersFactoryProvider.factoryFor = { c, g, eq -> DebugRenderersFactory(c, g, eq) } // engine path uses the Tee, as the app
             val engine = PlaybackEngine(ctx)
             val tile = Tile(position = 0, audioUri = uri, startMs = 0, endMs = 9000)
             onMain { engine.onTileTap(tile) }
@@ -126,7 +126,7 @@ class PlayIsolationLadderTest {
             PlayerFactory.create(ctx)
         }, assetUri)
         runStep("d_tee", {
-            RenderersFactoryProvider.factoryFor = { c, g -> DebugRenderersFactory(c, g) }
+            RenderersFactoryProvider.factoryFor = { c, g, eq -> DebugRenderersFactory(c, g, eq) }
             PlayerFactory.create(ctx)
         }, assetUri)
         // e: full engine (uses the fixed startActive).
@@ -134,7 +134,7 @@ class PlayIsolationLadderTest {
         var ok = 0
         val detail = StringBuilder()
         for (i in 0 until RUNS) {
-            RenderersFactoryProvider.factoryFor = { c, g -> DebugRenderersFactory(c, g) }
+            RenderersFactoryProvider.factoryFor = { c, g, eq -> DebugRenderersFactory(c, g, eq) }
             val engine = PlaybackEngine(ctx)
             val tile = Tile(position = 0, audioUri = uri, startMs = 0, endMs = 9000)
             onMain { engine.onTileTap(tile) }

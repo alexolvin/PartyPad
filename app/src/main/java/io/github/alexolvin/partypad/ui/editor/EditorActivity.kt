@@ -41,6 +41,7 @@ import io.github.alexolvin.partypad.domain.NameLimit
 import io.github.alexolvin.partypad.domain.PhotoTransform
 import io.github.alexolvin.partypad.domain.PlaybackUiState
 import io.github.alexolvin.partypad.domain.PositionMover
+import io.github.alexolvin.partypad.domain.TimeCode
 import io.github.alexolvin.partypad.domain.Tile
 import io.github.alexolvin.partypad.domain.TileColor
 import io.github.alexolvin.partypad.domain.WaveformGeometry
@@ -84,6 +85,8 @@ data class EditorDraft(
     val fadeInMs: Int = Tunables.fadeInDefaultMs,
     val fadeOutMs: Int = Tunables.fadeOutDefaultMs,
     val gainDbX10: Int = Tunables.gainDefaultDbX10,
+    /** UX12 §2: the five EQ band values in tenths of a dB (0 by default). */
+    val eqDbX10: List<Int> = List(Tunables.eqBandCount) { Tunables.eqDefaultDbX10 },
 )
 
 /**
@@ -135,6 +138,12 @@ class EditorActivity : ComponentActivity() {
     private val playheadMs = mutableStateOf(0L)
     private val previewPaused = mutableStateOf(false)
 
+    // UX12 §1: playback has occurred since the editor opened — the «^»
+    // boundary buttons stay disabled until the first preview run. The
+    // playhead itself is NOT reset by Stop (DS3 §1.2), so after a run the
+    // buttons take the position where the sound stopped.
+    private val hasPlaybackOccurred = mutableStateOf(false)
+
     // DS2 §3.8: the reset-bounds confirmation dialog; [previewSource] names the
     // playback button that started the running preview — the screen tints it
     // with the accent while the preview plays.
@@ -165,7 +174,7 @@ class EditorActivity : ComponentActivity() {
     // loop. The old single full-row write let a stale or default draft
     // overwrite name/photo/color/track with defaults; partial updates make
     // that impossible by construction.
-    private enum class TileField { NAME, COLOR, PHOTO, BOUNDS, AUDIO, PARAMS }
+    private enum class TileField { NAME, COLOR, PHOTO, BOUNDS, AUDIO, PARAMS, EQ }
 
     private var namePersistJob: Job? = null
     private val dirtyFields = EnumSet.noneOf(TileField::class.java)
@@ -354,6 +363,11 @@ class EditorActivity : ComponentActivity() {
                     onFadeInChange = ::onFadeInChange,
                     onFadeOutChange = ::onFadeOutChange,
                     onGainChange = ::onGainChange,
+                    // UX12 §1/§2: the quantized playback position for the «^»
+                    // buttons, the first-run flag and the EQ band changes.
+                    boundaryTargetMs = TimeCode(playheadMs.value).quantizedMs(),
+                    hasPlayback = hasPlaybackOccurred.value,
+                    onEqChange = ::onEqChange,
                     // DS5 §2.1: the «‹» in the top panel. Every change is
                     // persisted as it happens and onDestroy flushes pending
                     // writes, so finishing loses nothing.
@@ -461,6 +475,7 @@ class EditorActivity : ComponentActivity() {
                     fadeInMs = t.fadeInMs,
                     fadeOutMs = t.fadeOutMs,
                     gainDbX10 = t.gainDbX10,
+                    eqDbX10 = t.eqDbX10,
                 )
             }
             loadWaveform(t?.audioUri)
@@ -540,6 +555,7 @@ class EditorActivity : ComponentActivity() {
         if (TileField.PARAMS in groups) {
             repo.updateParams(tileId, d.fadeInMs, d.fadeOutMs, d.gainDbX10)
         }
+        if (TileField.EQ in groups) repo.updateEq(tileId, d.eqDbX10)
         val sb = StringBuilder("tile persist groups=")
             .append(groups.joinToString(",") { it.name.lowercase() })
             .append(" pos=").append(currentPosition())
@@ -555,6 +571,9 @@ class EditorActivity : ComponentActivity() {
             sb.append(" dur=").append(d.audioDurationMs)
                 .append(" start=").append(d.startMs)
                 .append(" end=").append(d.endMs)
+        }
+        if (TileField.EQ in groups) {
+            sb.append(" eq=").append(d.eqDbX10.joinToString(","))
         }
         Diagnostics.log(sb.toString())
     }
@@ -583,6 +602,29 @@ class EditorActivity : ComponentActivity() {
         val applied = container.playbackEngine.retargetLiveGain(tileId, clamped)
         Diagnostics.log(
             "ux8 onGainChange: gain=$clamped applied=$applied" +
+                " previewActive=${container.playbackEngine.isPreviewActive}",
+        )
+    }
+
+    /** UX12 §2: one EQ band moved — clamp to ±12 dB, persist the group and
+     *  retarget the live processor through the same path as the volume
+     *  (UX8 [io.github.alexolvin.partypad.audio.LiveEqSink]). */
+    private fun onEqChange(band: Int, dbX10: Int) {
+        val clamped = dbX10.coerceIn(Tunables.eqMinDbX10, Tunables.eqMaxDbX10)
+        val current = draft.value.eqDbX10
+        if (band !in current.indices || current[band] == clamped) return
+        val updated = current.toMutableList().apply { set(band, clamped) }
+        draft.value = draft.value.copy(eqDbX10 = updated)
+        markPersist(TileField.EQ)
+        val applied = container.playbackEngine.retargetLiveEq(
+            tileId,
+            IntArray(Tunables.eqBandCount) { i ->
+                updated.getOrElse(i) { Tunables.eqDefaultDbX10 }
+                    .coerceIn(Tunables.eqMinDbX10, Tunables.eqMaxDbX10)
+            },
+        )
+        Diagnostics.log(
+            "ux12 onEqChange: band=$band db_x10=$clamped applied=$applied" +
                 " previewActive=${container.playbackEngine.isPreviewActive}",
         )
     }
@@ -658,10 +700,12 @@ class EditorActivity : ComponentActivity() {
         audioDurationMs = d.audioDurationMs,
         startMs = startMs,
         endMs = endMs,
-        // UX3 §1.5: the preview ▶ plays with the draft's three params.
+        // UX3 §1.5: the preview ▶ plays with the draft's three params;
+        // UX12 §2: the five EQ bands ride along so the preview sounds the draft.
         fadeInMs = d.fadeInMs,
         fadeOutMs = d.fadeOutMs,
         gainDbX10 = d.gainDbX10,
+        eqDbX10 = d.eqDbX10,
     )
 
     /** Play the draft clip from [fromMs] (null = the playhead; a playhead at or
@@ -675,6 +719,8 @@ class EditorActivity : ComponentActivity() {
             .coerceIn(bounds.first, maxOf(bounds.second - Tunables.minClipMs, bounds.first))
         previewPaused.value = false
         playheadMs.value = from
+        // UX12 §1: from the first run on, the «^» buttons have a position.
+        hasPlaybackOccurred.value = true
         previewWindowMs = from to bounds.second
         previewSource.value = source
         Diagnostics.log(
@@ -760,6 +806,40 @@ class EditorActivity : ComponentActivity() {
             WaveformAction.StopPreview -> stopEditorPreview()
 
             WaveformAction.ResetClip -> resetConfirmVisible.value = true
+
+            // UX12 §1: the «^» buttons — the boundary jumps to the quantized
+            // playback position (the same tenths grid the labels display).
+            // Sound is NOT interrupted; the order guard (minClipMs) keeps the
+            // clip valid even if the position sits beyond the other bound.
+            WaveformAction.SetStartToPosition -> {
+                val bounds = clipBounds(d) ?: return
+                val pos = TimeCode(playheadMs.value).quantizedMs()
+                draft.value = d.copy(
+                    startMs = WaveformGeometry.clampStart(
+                        pos, bounds.second, d.audioDurationMs,
+                    ),
+                )
+                markPersist(TileField.BOUNDS)
+                Diagnostics.log(
+                    "ux12 set start to position pos=$pos" +
+                        " start=${draft.value.startMs} end=${draft.value.endMs}",
+                )
+            }
+
+            WaveformAction.SetEndToPosition -> {
+                val bounds = clipBounds(d) ?: return
+                val pos = TimeCode(playheadMs.value).quantizedMs()
+                draft.value = d.copy(
+                    endMs = WaveformGeometry.clampEnd(
+                        pos, bounds.first, d.audioDurationMs,
+                    ),
+                )
+                markPersist(TileField.BOUNDS)
+                Diagnostics.log(
+                    "ux12 set end to position pos=$pos" +
+                        " start=${draft.value.startMs} end=${draft.value.endMs}",
+                )
+            }
         }
     }
 

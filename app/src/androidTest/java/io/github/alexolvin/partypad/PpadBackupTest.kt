@@ -43,8 +43,8 @@ import org.junit.Test
  * T-PP-1: six non-default tiles (photos, tracks in four formats, non-default
  * A/D/gain, pan/zoom) → export → clear → import; the tile rows must come back
  * equal (id/uri/path/updated_at excluded) and every track/photo file must
- * match its source SHA-256. T-PP-2: zip-slip, `format_version: 3` (the current
- * format is 2, UX4 §2.1), a missing track file and a corrupted ZIP are each
+ * match its source SHA-256. T-PP-2: zip-slip, `format_version: 4` (the current
+ * format is 3, UX12 §2), a missing track file and a corrupted ZIP are each
  * rejected with their typed kind and leave the DB + files byte-identical. T-PP-3: a tile whose track file died
  * before the export is exported WITHOUT its track («без трека: 1») and the
  * archive still imports.
@@ -104,7 +104,10 @@ class PpadBackupTest {
                 audioUri = Uri.fromFile(srcM4a).toString(),
                 audioDisplayName = "metro.m4a", audioDurationMs = 3000,
                 photoTransform = PhotoTransform(1.0f, 0f, 0f),
-                fadeInMs = 0, fadeOutMs = 5000, gainDbX10 = -60,
+                // -50 = gainMinDbX10, the legal domain edge: the import
+                // clamps anything beyond it (tppImportClampsOutOfRange).
+                fadeInMs = 0, fadeOutMs = 5000, gainDbX10 = -50,
+                eqDbX10 = listOf(12, -6, 0, 3, -12),
             ),
             Tile(
                 position = 2, name = "Вера", color = TileColor.ORANGE,
@@ -261,11 +264,11 @@ class PpadBackupTest {
         assertRejected(slip, PpadErrorKind.INVALID_ARCHIVE, before)
 
         // 2. A manifest from a newer format_version (the current one is
-        // Tunables.ppadFormatVersion = 2, so 3 is «from the future»).
+        // Tunables.ppadFormatVersion = 3, so 4 is «from the future»).
         val newer = File(badDir, "newer.ppad")
         PpadArchive.build(
             FileOutputStream(newer),
-            """{"format":"partypad","format_version":3,"tiles":[]}""",
+            """{"format":"partypad","format_version":4,"tiles":[]}""",
             emptyList(),
         )
         assertRejected(newer, PpadErrorKind.NEWER_VERSION, before)
@@ -388,6 +391,93 @@ class PpadBackupTest {
         assertNull(after.first { it.position == 0 }.audioUri)
     }
 
+    // ---- UX10 §2.1: the import clamps out-of-domain values --------------------
+
+    @Test
+    fun tppImportClampsOutOfRange() = runBlocking {
+        val c = container
+        P2Setup.populate()
+        val file = File(File(ctx.filesDir, "export").apply { mkdirs() }, "clamp.ppad")
+        val manifest = PpadManifest(
+            format = "partypad",
+            formatVersion = Tunables.ppadFormatVersion,
+            appVersion = "test",
+            createdUtc = "",
+            gridLong = null,
+            gridShort = null,
+            themeMode = null,
+            tiles = (0 until Tunables.totalTiles).map { pos ->
+                PpadTileEntry(
+                    position = pos,
+                    name = "T$pos",
+                    colorKey = "grey",
+                    audioDisplayName = null,
+                    audioDurationMs = null,
+                    startMs = null,
+                    endMs = null,
+                    photoScale = 1f,
+                    photoOffsetX = 0f,
+                    photoOffsetY = 0f,
+                    fadeInMs = 0,
+                    fadeOutMs = 2000,
+                    gainDbX10 = if (pos == 0) -60 else 0,
+                    eqDbX10 = if (pos == 0) listOf(200, -200, 0, 0, 0)
+                              else List(Tunables.eqBandCount) { Tunables.eqDefaultDbX10 },
+                    photo = null,
+                    track = null,
+                )
+            },
+        )
+        PpadArchive.build(FileOutputStream(file), manifest.toJsonObject().toString(), emptyList())
+        val rows = c.ppadBackup.importFromStream(FileInputStream(file))
+        assertEquals(Tunables.totalTiles, rows)
+        val t0 = c.tileRepository.loadAll().first { it.position == 0 }
+        assertEquals(Tunables.gainMinDbX10, t0.gainDbX10)
+        assertEquals(Tunables.eqMaxDbX10, t0.eqDbX10[0])
+        assertEquals(Tunables.eqMinDbX10, t0.eqDbX10[1])
+    }
+
+    // ---- EQ1: the format-version peek behind the «no equalizer» note ----------
+
+    @Test
+    fun tppPeekFormatVersion() = runBlocking {
+        val c = container
+        P2Setup.populate()
+        val exportDir = File(ctx.filesDir, "export").apply { mkdirs() }
+
+        // The current build writes the current format — no note for it.
+        val current = File(exportDir, "peek-current.ppad")
+        c.ppadBackup.exportToStream(FileOutputStream(current)) { _, _ -> }
+        assertEquals(
+            Tunables.ppadFormatVersion,
+            c.ppadBackup.peekFormatVersion(Uri.fromFile(current)),
+        )
+
+        // The owner's 2026-12-13 document shape: v2, no eq_db_x10 anywhere —
+        // the Settings import annotates exactly this case.
+        val v2 = File(exportDir, "peek-v2.ppad")
+        PpadArchive.build(
+            FileOutputStream(v2),
+            JSONObject()
+                .put("format", "partypad")
+                .put("format_version", 2)
+                .put("tiles", JSONArray())
+                .toString(),
+            emptyList(),
+        )
+        assertEquals(2, c.ppadBackup.peekFormatVersion(Uri.fromFile(v2)))
+
+        // A v1 document imports through the legacy map — the peek must agree.
+        val v1 = File(exportDir, "peek-v1.ppad")
+        PpadArchive.build(FileOutputStream(v1), legacyV1ManifestJson(), emptyList())
+        assertEquals(1, c.ppadBackup.peekFormatVersion(Uri.fromFile(v1)))
+
+        // Garbage: the note is a hint — a failed peek is null, never a throw.
+        val corrupt = File(exportDir, "peek-corrupt.ppad")
+        corrupt.writeText("not a zip".repeat(64))
+        assertNull(c.ppadBackup.peekFormatVersion(Uri.fromFile(corrupt)))
+    }
+
     /**
      * A `.ppad` v1 manifest (UX4 §2.1): `format_version` 1, every tile carries
      * the legacy `gender` field instead of `color_key`. Tile 0 = MALE, tile 1 =
@@ -448,6 +538,7 @@ class PpadBackupTest {
         val fadeInMs: Int,
         val fadeOutMs: Int,
         val gainDbX10: Int,
+        val eqDbX10: List<Int>,
     )
 
     private fun Tile.sig() = RowSig(
@@ -464,6 +555,7 @@ class PpadBackupTest {
         fadeInMs = fadeInMs,
         fadeOutMs = fadeOutMs,
         gainDbX10 = gainDbX10,
+        eqDbX10 = eqDbX10,
     )
 
     /** The T-PP-2 state digest: every row field + every media file (name, size, hash). */
@@ -474,7 +566,7 @@ class PpadBackupTest {
                     t.id, t.position, t.name, t.color, t.photoPath, t.audioUri,
                     t.audioDisplayName, t.audioDurationMs, t.startMs, t.endMs,
                     t.photoTransform.scale, t.photoTransform.offsetX, t.photoTransform.offsetY,
-                    t.fadeInMs, t.fadeOutMs, t.gainDbX10, t.updatedAt,
+                    t.fadeInMs, t.fadeOutMs, t.gainDbX10, t.eqDbX10, t.updatedAt,
                 ).joinToString(",")
             }
         val files = listOf("photos", "tracks", "audio-src").joinToString("#") { dir ->

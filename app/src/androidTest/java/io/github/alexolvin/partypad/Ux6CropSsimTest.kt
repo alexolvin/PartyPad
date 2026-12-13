@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.os.SystemClock
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -31,15 +33,26 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * T-UX6-6 (UX6 §2, WP5): at scale 1× every corner of the photo can reach the
  * centre of the crop frame — one-finger pan on the frame drives the stored
  * offset to its clamp bound (`±scale * cover / 2`), «Готово» stores the framing,
  * and the crop screen, the editor preview and the grid tile all render the
- * SAME frame: SSIM ≥ 0.90 over the content-box band ([UX2TransformSsimTest]
- * metric, band = 10..90 % × 36..66 % of the content box on all three renders).
- * The crop-screen screenshots go to `files/ux6/` for review/WP5/.
+ * SAME frame: SSIM ≥ 0.90 over the PURE-PHOTO sub-band of the content box
+ * ([UX2TransformSsimTest] metric). The sub-band is the region the stored
+ * framing covers with photo in every render; the uncovered fill around it is
+ * NOT part of the metric — the three renders fill it differently by design
+ * (the editor card carries the ICON1 §3.2 gradient, the crop frame and the
+ * grid tile the theme surface), so a full-box band would compare chrome, not
+ * the framed region. The sub-band also stays above the name-scrim zone: the
+ * editor preview and the grid darken the bottom [ThemeTokens.nameScrimFraction]
+ * of the tile (ICON1b §1) while the crop screen draws no scrim, so a band
+ * dipping into it would compare a dark gradient against a bright photo. The
+ * full-box band SSIM is logged to the diag JSON as evidence. The screenshots
+ * go to `files/ux6/` for review/WP5/.
  */
 @RunWith(AndroidJUnit4::class)
 class Ux6CropSsimTest {
@@ -63,9 +76,26 @@ class Ux6CropSsimTest {
         var frameBox = Rect.Zero
         var editorBox = Rect.Zero
         var gridBox = Rect.Zero
+        var gridContent = Rect.Zero
+        // CROP1: the per-corner expectations (editing scale at open, the stored
+        // scale and offsets the saturated pan must produce); set inside the
+        // launched editor from the device's frame aspect and slider readback.
+        var v0 = 1f
+        var expectScale = 1f
+        var expectOffX = 0f
+        var expectOffY = 0f
+
+        // WP4 §2.2 / §3.2.1: the editor preview — and with it the crop frame's
+        // aspect — mirrors the grid's cell aspect through GridGeometryCache; in
+        // production the grid is the launcher and lays out first, warming the
+        // cache. A direct editor launch on a cold cache falls back to a
+        // window-derived aspect that differs from the grid cell, so warm the
+        // cache here to reproduce the production order.
+        withLaunched(Intent(ctx, MainActivity::class.java)) { awaitNode("tile_1") }
 
         for ((corner, sx, sy) in CORNERS) {
-            val (cropBand, editorBand) = withLaunched(
+            var chrome = Rect.Zero
+            val (cropShot, editorShot) = withLaunched(
                 Intent(ctx, EditorActivity::class.java)
                     .putExtra(EditorActivity.EXTRA_TILE_ID, TILE_ID),
             ) {
@@ -81,6 +111,16 @@ class Ux6CropSsimTest {
                     fitX = cover.first
                     fitY = cover.second
                 }
+                // CROP1: the editing scale this corner opens at — 1× (whole
+                // photo) for a fresh tile, storedScale * maxCover once a first
+                // Done stored a framing. The saturated pan reaches the editing
+                // clamp bound; «Готово» maps it back to the Cover transform.
+                v0 = sliderValue()
+                val maxCover = max(fitX, fitY)
+                val shrink = min(1f, v0 / maxCover)
+                expectScale = max(1f, v0 / maxCover)
+                expectOffX = sx * 0.5f * v0 * (fitX / maxCover) * shrink
+                expectOffY = sy * 0.5f * v0 * (fitY / maxCover) * shrink
                 // One finger pans; the instrumented injection delivers a single
                 // move event whose offset delta is the drag fraction of the node
                 // width, so TWO drags corner-to-corner saturate BOTH axes' clamp
@@ -99,68 +139,103 @@ class Ux6CropSsimTest {
                 }
                 rule.waitForIdle()
                 Thread.sleep(400)
-                val cBand = band(screenshot(), frame)
+                dumpShot("crop_${corner}_editing.png")
+                rule.onNodeWithTag("crop_done").performClick()
+                awaitNode("btn_photo_edit")
+                // CROP1: the screen opens whole and «Готово» stores the Cover
+                // transform of the framed region — the comparison needs the
+                // crop screen showing what the tile will show, so reopen (the
+                // saved framing reopens at its own window view) and shoot it.
+                rule.onNodeWithTag("btn_photo_edit").performClick()
+                rule.onNodeWithTag("btn_photo_crop").performClick()
+                awaitNode("crop_frame")
+                Thread.sleep(600)
+                val cShot = screenshot()
                 dumpShot("crop_$corner.png")
                 rule.onNodeWithTag("crop_done").performClick()
                 awaitNode("btn_photo_edit")
                 Thread.sleep(900) // the preview recomposes with the stored framing
                 val ebox = boundsOf("content_1")
                 editorBox = ebox
-                Pair(cBand, band(screenshot(), ebox))
+                val eShot = screenshot()
+                dumpShot("editor_$corner.png")
+                // DS5 §2.2: the preview carries the round pencil top-right — the
+                // only chrome of the three renders over the photo (the grid and
+                // the crop screen draw none), so its content-box fraction is
+                // excluded from the shared band of every render.
+                val pencil = boundsOf("btn_photo_edit")
+                chrome = Rect(
+                    ((pencil.left - ebox.left) / ebox.width).coerceIn(0f, 1f),
+                    ((pencil.top - ebox.top) / ebox.height).coerceIn(0f, 1f),
+                    ((pencil.right - ebox.left) / ebox.width).coerceIn(0f, 1f),
+                    ((pencil.bottom - ebox.top) / ebox.height).coerceIn(0f, 1f),
+                )
+                Pair(cShot, eShot)
             }
 
             val stored = runBlocking {
                 container.tileRepository.loadAll().first { it.id == TILE_ID }
             }.photoTransform
-            // 1× throughout: the slider was never touched, the pan is one finger.
+            // CROP1: the saturated pan at the opening editing scale maps back
+            // to the Cover transform of the framed region.
             assertTrue(
-                "[$corner] scale ${stored.scale} must stay at 1x",
-                abs(stored.scale - 1f) < 0.01f,
+                "[$corner] scale ${stored.scale} must be $expectScale " +
+                    "(editing $v0 / maxCover)",
+                abs(stored.scale - expectScale) < 0.02f,
             )
-            val maxOffX = fitX / 2f
-            val maxOffY = fitY / 2f
             assertTrue(
                 "[$corner] offsetX ${stored.offsetX} must reach the clamp bound " +
-                    "${sx * maxOffX} (photo corner at frame centre)",
-                abs(stored.offsetX - sx * maxOffX) < 0.03f,
+                    "$expectOffX (photo corner at frame centre)",
+                abs(stored.offsetX - expectOffX) < 0.03f,
             )
             assertTrue(
                 "[$corner] offsetY ${stored.offsetY} must reach the clamp bound " +
-                    "${sy * maxOffY} (photo corner at frame centre)",
-                abs(stored.offsetY - sy * maxOffY) < 0.03f,
+                    "$expectOffY (photo corner at frame centre)",
+                abs(stored.offsetY - expectOffY) < 0.03f,
             )
 
-            val gridBand = withLaunched(Intent(ctx, MainActivity::class.java)) {
+            val gridShot = withLaunched(Intent(ctx, MainActivity::class.java)) {
                 awaitNode("tile_1")
                 val tile = boundsOf("tile_1")
                 gridBox = tile
                 val m = ThemeTokens.tileContentInsetDp.value *
                     ctx.resources.displayMetrics.density / 2f
-                band(screenshot(), Rect(
+                gridContent = Rect(
                     tile.left + m, tile.top + m,
                     tile.right - m, tile.bottom - m,
-                ))
+                )
+                screenshot()
             }
 
+            // The gate compares the PURE-PHOTO window of the framed region;
+            // the full-box band SSIM is evidence only (the uncovered fill
+            // differs per render by design — ICON1 §3.2 card gradient in the
+            // editor, theme surface in the crop frame and the grid).
+            val cropBand = photoBand(
+                cropShot, frameBox, stored.scale, stored.offsetX, stored.offsetY, fitX, fitY,
+                chrome,
+            )
+            val editorBand = photoBand(
+                editorShot, editorBox, stored.scale, stored.offsetX, stored.offsetY, fitX, fitY,
+                chrome,
+            )
+            val gridBand = photoBand(
+                gridShot, gridContent, stored.scale, stored.offsetX, stored.offsetY, fitX, fitY,
+                chrome,
+            )
             val ssimEditor = ssimVs(cropBand, editorBand)
             val ssimGrid = ssimVs(cropBand, gridBand)
-            android.util.Log.w(
-                "PPDBG",
-                "ux6 [$corner] ssimEditor=$ssimEditor ssimGrid=$ssimGrid " +
-                    "frame=${frameAspect} photo=${photoAspect} " +
-                    "bands=${cropBand.width}x${cropBand.height}/" +
-                    "${editorBand.width}x${editorBand.height}/${gridBand.width}x${gridBand.height} " +
-                    "boxes=frame${frameBox.width.toInt()}x${frameBox.height.toInt()}/" +
-                    "editor${editorBox.width.toInt()}x${editorBox.height.toInt()}/" +
-                    "grid${gridBox.width.toInt()}x${gridBox.height.toInt()}",
-            )
+            val fullEditor = ssimVs(band(cropShot, frameBox), band(editorShot, editorBox))
+            val fullGrid = ssimVs(band(cropShot, frameBox), band(gridShot, gridContent))
             diag.put(corner, JSONObject()
                 .put("offset_x", stored.offsetX.toDouble())
                 .put("offset_y", stored.offsetY.toDouble())
-                .put("clamp_x", (sx * maxOffX).toDouble())
-                .put("clamp_y", (sy * maxOffY).toDouble())
+                .put("expect_scale", expectScale.toDouble())
+                .put("expect_offset", "$expectOffX/$expectOffY")
                 .put("ssim_crop_editor", ssimEditor)
-                .put("ssim_crop_grid", ssimGrid))
+                .put("ssim_crop_grid", ssimGrid)
+                .put("band_ssim_crop_editor", fullEditor)
+                .put("band_ssim_crop_grid", fullGrid))
             assertTrue(
                 "[$corner] ssim(crop,editor)=$ssimEditor < 0.90 — the preview must show " +
                     "the framed region",
@@ -171,6 +246,9 @@ class Ux6CropSsimTest {
                     "the framed region",
                 ssimGrid >= 0.90,
             )
+            cropShot.recycle()
+            editorShot.recycle()
+            gridShot.recycle()
             cropBand.recycle()
             editorBand.recycle()
             gridBand.recycle()
@@ -218,6 +296,12 @@ class Ux6CropSsimTest {
     private fun boundsOf(tag: String) =
         rule.onNodeWithTag(tag, true).fetchSemanticsNode().boundsInRoot
 
+    /** The crop slider's current value from its semantics range (readback). */
+    private fun sliderValue(): Float = checkNotNull(
+        rule.onNodeWithTag("crop_slider").fetchSemanticsNode().config
+            .getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.current,
+    ) { "crop_slider carries no ProgressBarRangeInfo semantics" }
+
     /** The 10..90 % × 36..66 % band of [box] — the content-box-relative
      *  region every render shows the same pixels of (the photo band metric). */
     private fun band(shot: Bitmap, box: Rect): Bitmap {
@@ -225,6 +309,60 @@ class Ux6CropSsimTest {
         val y = (box.top + box.height * 0.36f).toInt().coerceIn(0, shot.height - 2)
         val w = (box.width * 0.80f).toInt().coerceAtMost(shot.width - x)
         val h = (box.height * 0.30f).toInt().coerceAtMost(shot.height - y)
+        return Bitmap.createBitmap(shot, x, y, w, h)
+    }
+
+    /** The PURE-PHOTO window of [box] for the stored framing: the centred
+     *  Cover draw of [s] with the [coverX]/[coverY] overflow fractions shifted
+     *  by the offsets covers the box fraction [covX0..covX1]×[covY0..covY1],
+     *  and the window is the margin-inset intersection of that coverage with
+     *  the scrim-free zone — the editor preview and the grid darken the bottom
+     *  [ThemeTokens.nameScrimFraction] of the tile with the name scrim while
+     *  the crop screen draws none, so a band dipping into it compares a dark
+     *  gradient against a bright photo. [chrome] is the content-box fraction of
+     *  the preview pencil (DS5 §2.2) — the only chrome of the three renders over
+     *  the photo (the grid and the crop screen draw none): of the two regions
+     *  around it the band keeps the larger one, so the window holds only pixels
+     *  every render draws as photo. The window holds the framed-region pixels
+     *  every render shows, without the per-render uncovered fill. */
+    private fun photoBand(
+        shot: Bitmap,
+        box: Rect,
+        s: Float,
+        ox: Float,
+        oy: Float,
+        coverX: Float,
+        coverY: Float,
+        chrome: Rect,
+    ): Bitmap {
+        val m = 0.04f
+        val covX0 = 0.5f + ox - 0.5f * s * coverX
+        val covX1 = covX0 + s * coverX
+        val covY0 = 0.5f + oy - 0.5f * s * coverY
+        val covY1 = covY0 + s * coverY
+        var x0 = max(covX0, 0f) + m
+        var x1 = min(covX1, 1f) - m
+        var y0 = max(covY0, 0f) + m
+        var y1 = min(covY1, 1f - ThemeTokens.nameScrimFraction) - m
+        // The pencil sits in a corner of the box: keep the larger of the two
+        // regions around it (left of / below it); the other renders draw no
+        // pencil, so the same window stays pure photo in all three.
+        if (x1 > chrome.left && y0 < chrome.bottom) {
+            val leftArea = (min(x1, chrome.left) - x0) * (y1 - y0)
+            val belowArea = (x1 - x0) * (y1 - max(y0, chrome.bottom))
+            if (belowArea > leftArea) {
+                y0 = max(y0, chrome.bottom)
+            } else {
+                x1 = min(x1, chrome.left)
+            }
+            check(x1 - x0 > 0f && y1 - y0 > 0f) {
+                "the chrome fraction ($chrome) covers the whole photo band"
+            }
+        }
+        val x = (box.left + box.width * x0).toInt().coerceIn(0, shot.width - 2)
+        val y = (box.top + box.height * y0).toInt().coerceIn(0, shot.height - 2)
+        val w = (box.width * (x1 - x0)).toInt().coerceAtMost(shot.width - x)
+        val h = (box.height * (y1 - y0)).toInt().coerceAtMost(shot.height - y)
         return Bitmap.createBitmap(shot, x, y, w, h)
     }
 

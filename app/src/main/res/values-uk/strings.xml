@@ -44,6 +44,7 @@
         <item quantity="many">Імпортовано %1$d плиток</item>
         <item quantity="other">Імпортовано %1$d плиток</item>
     </plurals>
+    <string name="settings_backup_import_pre_eq">Цей файл старіший за еквалайзер — плитки не містять налаштувань еквалайзера</string>
     <string name="settings_backup_confirm">Поточні плитки та налаштування будуть замінені</string>
     <string name="settings_backup_confirm_replace">Замінити</string>
     <string name="settings_backup_confirm_cancel">Скасувати</string>
@@ -89,6 +90,11 @@
     <string name="editor_waveform_start_plus">Початок +0.1 с</string>
     <string name="editor_waveform_end_minus">Кінець −0.1 с</string>
     <string name="editor_waveform_end_plus">Кінець +0.1 с</string>
+    <!-- UX12 §1: the «^» buttons jump a boundary to the playback position. -->
+    <string name="editor_waveform_start_set">Початок — на місце відтворення</string>
+    <string name="editor_waveform_end_set">Кінець — на місце відтворення</string>
+    <!-- UX12 §2: EQ slider contentDescription — band label and the value in dB. -->
+    <string name="editor_eq_band">Смуга еквалайзера %1$s: %2$.1f дБ</string>
     <string name="editor_waveform_unavailable">Форма хвилі недоступна</string>
     <string name="editor_waveform_handle_start">Ручка початку</string>
     <string name="editor_waveform_handle_end">Ручка кінця</string>

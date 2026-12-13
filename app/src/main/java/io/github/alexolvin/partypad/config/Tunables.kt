@@ -52,6 +52,42 @@ object Tunables {
     // UX7 §3: the zero-snap zone — ±5 tenths (= ±0.5 dB); the regulator snaps
     // to 0 dB inside it, one haptic tick fires on entering the zone.
     const val gainZeroZoneDbX10 = 5
+
+    // --- UX12 §2: the five-band parametric equalizer ------------------------
+    // Band corner frequencies in Hz (task UX12 §2): 60 low-shelf, 230/910/4000
+    // peaking (Q = 0.9), 14000 high-shelf. The order is the band index order
+    // everywhere: Room columns, `.ppad` `eq_db_x10`, the editor sliders.
+    const val eqBandCount = 5
+    val eqBandFreqsHz = intArrayOf(60, 230, 910, 4000, 14000)
+
+    /** UX12 §2: peaking-band Q (the task's 0,9); the shelves use slope S = 1. */
+    const val eqPeakingQ = 0.9
+
+    /**
+     * UX12 §2: shelf slope S = 1 — the steepest monotone shelf; at S = 1 the
+     * cookbook's α (case S) collapses to sin ω0 / 2 · √2.
+     */
+    const val eqShelfSlope = 1.0
+
+    /** UX12 §2: per-band range −120…+120 tenths of dB (= −12…+12 dB), step 0.5 dB. */
+    const val eqMinDbX10 = -120
+    const val eqMaxDbX10 = 120
+    const val eqStepDbX10 = 5
+    const val eqDefaultDbX10 = 0
+
+    /** UX12 §2: tenths of a dB per dB — the divisor the value formats use. */
+    const val eqDbX10PerDb = 10
+
+    /**
+     * UX12 §2: Nyquist guard — a band whose frequency reaches 0.45 of the
+     * track sample rate is not applied (coefficients near Nyquist are
+     * meaningless; the task's threshold).
+     */
+    const val eqNyquistFactor = 0.45
+
+    /** Kilo-prefix for EQ frequency labels (4000 Hz → "4K"). */
+    const val freqKiloHz = 1000
+
     const val fadeTickMs = 16
     /**
      * Poll period (ms) of the clip-end-fade watcher thread (UX3 §1.2). The
@@ -257,11 +293,17 @@ object Tunables {
 
     // --- Backup archive .ppad (UX3 §2, UX4 §2.1) ----------------------------
     /** `.ppad` manifest format tag and the versions this build understands.
-     *  v2 carries `color_key` per tile (UX4 §2.1); v1 imports translate the
-     *  old `gender` field. A higher [ppadMaxFormatVersion] means «created by a
+     *  v2 carries `color_key` per tile (UX4 §2.1); v3 adds the per-tile
+     *  equalizer bands `eq_db_x10` (UX12 §2); v1 imports translate the old
+     *  `gender` field. A higher [ppadMaxFormatVersion] means «created by a
      *  newer PartyPad». */
-    const val ppadFormatVersion = 2
-    const val ppadMaxFormatVersion = 2
+    const val ppadFormatVersion = 3
+    const val ppadMaxFormatVersion = 3
+    /** First [ppadFormatVersion] whose manifest carries the per-tile
+     *  equalizer `eq_db_x10` (UX12 §2); an older document has no EQ to
+     *  import — the Settings import says so instead of leaving the owner
+     *  reading the flat bands as a lost setting (EQ1). */
+    const val ppadEqFirstVersion = 3
     /** Cap on the total UNCOMPRESSED size of an archive being imported (2 GiB). */
     const val ppadMaxUncompressedBytes = 2L * 1024L * 1024L * 1024L
     /** Directory under [android.content.Context.getFilesDir] for imported tracks. */

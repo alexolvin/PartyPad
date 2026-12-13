@@ -73,6 +73,7 @@ import coil3.compose.AsyncImage
 import io.github.alexolvin.partypad.R
 import io.github.alexolvin.partypad.config.ThemeTokens
 import io.github.alexolvin.partypad.config.Tunables
+import io.github.alexolvin.partypad.media.PhotoBounds
 import io.github.alexolvin.partypad.domain.NameLimit
 import io.github.alexolvin.partypad.domain.PhotoTransform
 import io.github.alexolvin.partypad.domain.PlaybackState
@@ -376,6 +377,21 @@ private fun TileContent(
         // §4.2/DS1 §1.5: the content box is the tile itself (inset 0) — the
         // photo fills the tile, the caption draws over it inside the 2 dp frame.
         val insetPx = with(density) { ThemeTokens.tileContentInsetDp.toPx() } * contentInsetScale
+        // UX6 §2: the Cover base draw's own size, centred in the cell. The
+        // image view is sized to it instead of fillMaxSize: Crop's internal
+        // alignment inside a larger view was proven start-anchored in this
+        // Compose/Coil stack (UX6 SSIM bands put the photo edge at offsetX
+        // instead of the centred Cover edge), and a view whose aspect equals
+        // the photo's fills exactly — the base draw becomes alignment-
+        // independent and matches the crop screen's centred geometry.
+        val photoAspect = remember(photoFile) { PhotoBounds.aspect(photoFile) }
+        val coverFrac = if (photoAspect != null && hPx > 0) {
+            PhotoTransform.coverFractions(photoAspect, wPx.toFloat() / hPx)
+        } else {
+            1f to 1f
+        }
+        val coverW = with(density) { (wPx * coverFrac.first).toFloat().toDp() }
+        val coverH = with(density) { (hPx * coverFrac.second).toFloat().toDp() }
         // T-P2-3: the name caption fills the content box (fillMaxWidth), so the
         // auto-fit measurement must use the inset box, not the raw tile.
         // DS3 §2.3: at 90/270 the caption layer keeps the T-P2-3 swapped layout
@@ -411,6 +427,7 @@ private fun TileContent(
                         scaleX = coverScale
                         scaleY = coverScale
                     },
+                contentAlignment = Alignment.Center,
             ) {
                 // DS1 §1.5: the photo fills the tile (Crop by the stored frame);
                 // the gradient placeholder shows when absent.
@@ -418,13 +435,21 @@ private fun TileContent(
                     AsyncImage(
                         model = photoFile,
                         contentDescription = null,
-                        // DS1 §1.5: Crop base draw — the photo covers the content
-                        // box entirely, the stored framing ([onTransformChange])
+                        // DS1 §1.5: Crop base draw — the view is the cover box
+                        // itself (same aspect as the photo, centred in the cell),
+                        // so Crop fills it exactly with no internal alignment to
+                        // depend on; the stored framing ([onTransformChange])
                         // zooms/shifts it; identical here and in the grid at any
                         // tile size/angle (UX2-E3 SSIM, UX6 §2).
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .fillMaxSize()
+                            // requiredSize, not size: the cover box is wider (or
+                            // taller) than the cell, and `.size()` clamps down to
+                            // the parent constraint — Crop then re-enters the view
+                            // with its own (start-anchored) alignment. requiredSize
+                            // takes the cover box regardless (UX9 precedent), so
+                            // Crop's aspect equals the view's and fills it exactly.
+                            .requiredSize(coverW, coverH)
                             .posTag(position, "photo")
                             .ux8Layer(position, "photo")
                             // §3.2.5: the stored normalised framing, centred zoom +

@@ -32,4 +32,38 @@ object StandardConstants {
 
     /** Full-scale amplitude of PCM 16-bit (sample-peak dBFS reference). */
     const val PCM16_FULL_SCALE = 32768.0
+
+    // ---- RBJ Audio EQ Cookbook (W3C) constants ------------------------------------
+    // Source: https://www.w3.org/TR/audio-eq-cookbook/ (Bristow-Johnson).
+    // These are formula-internal definitions, not app tunables.
+
+    /** EQ: divisor for the dB-to-A conversion — `A = 10^(dBgain / EQ_A_DIVISOR)`. */
+    const val EQ_A_DIVISOR = 40.0
+
+    /** The number two as Double — ω₀ = 2π·f₀/Fs, 2√A·α, −2cos ω₀, etc. */
+    const val TWO = 2.0
+
+    /** Coefficient morph: half-step interpolation weight (t = (f + MORPH_HALF) / N). */
+    const val MORPH_HALF = 0.5f
+
+    /** General-purpose half as Float — centre / radius computations in UI. */
+    const val HALF_F = 0.5f
+
+    /** Bytes per sample for 32-bit float PCM. */
+    const val BYTES_PER_SAMPLE_FLOAT = 4
+
+    /** Bytes per sample for 16-bit PCM. */
+    const val BYTES_PER_SAMPLE_PCM16 = 2
+
+    /** EQ: five normalised coefficients per band (b0, b1, b2, a1, a2). */
+    const val EQ_COEFFS_PER_BAND = 5
+
+    /** Coefficient block layout — offset of b2 (third coefficient). */
+    const val COEFF_B2 = 2
+
+    /** Coefficient block layout — offset of a1 (fourth coefficient). */
+    const val COEFF_A1 = 3
+
+    /** Coefficient block layout — offset of a2 (fifth coefficient). */
+    const val COEFF_A2 = 4
 }

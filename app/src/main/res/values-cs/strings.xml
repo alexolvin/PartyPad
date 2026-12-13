@@ -44,6 +44,7 @@
         <item quantity="many">Importováno %1$d dlaždic</item>
         <item quantity="other">Importováno %1$d dlaždic</item>
     </plurals>
+    <string name="settings_backup_import_pre_eq">V tomto souboru chybí ekvalizér — soubor vznikl před jeho zavedením</string>
     <string name="settings_backup_confirm">Aktuální dlaždice a nastavení budou nahrazeny</string>
     <string name="settings_backup_confirm_replace">Nahradit</string>
     <string name="settings_backup_confirm_cancel">Zrušit</string>
@@ -89,6 +90,11 @@
     <string name="editor_waveform_start_plus">Začátek +0.1 s</string>
     <string name="editor_waveform_end_minus">Konec −0.1 s</string>
     <string name="editor_waveform_end_plus">Konec +0.1 s</string>
+    <!-- UX12 §1: the «^» buttons jump a boundary to the playback position. -->
+    <string name="editor_waveform_start_set">Nastavit začátek na pozici přehrávání</string>
+    <string name="editor_waveform_end_set">Nastavit konec na pozici přehrávání</string>
+    <!-- UX12 §2: EQ slider contentDescription — band label and the value in dB. -->
+    <string name="editor_eq_band">Pásmo ekvalizéru %1$s: %2$.1f dB</string>
     <string name="editor_waveform_unavailable">Vlnová forma nedostupná</string>
     <string name="editor_waveform_handle_start">Počáteční úchyt</string>
     <string name="editor_waveform_handle_end">Koncový úchyt</string>

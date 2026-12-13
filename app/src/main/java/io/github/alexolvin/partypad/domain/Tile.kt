@@ -77,19 +77,24 @@ data class PhotoTransform(
             }
 
         /**
-         * Clamp to the gesture limits (UX6 §2): zoom inside [Tunables.photoZoomMin,
-         * Tunables.photoZoomMax]; the offset inside ±`scale * cover / 2` per axis,
-         * the shift that puts the photo's own edge at the frame centre — with
-         * [coverX]/[coverY] from [coverFractions] every point of the photo can
-         * reach the centre at any scale (a point at normalised photo position p
-         * needs offset `(0.5 - p) * scale * cover`, and |0.5 - p| <= 0.5).
+         * Clamp to the gesture limits (UX6 §2): zoom inside [zoomMin,
+         * [zoomMax]] — the crop screen passes its editing window (CROP1: a
+         * Fit-base view whose zoom runs `maxCover` times the stored scale, so
+         * the whole photo is visible at its floor); the offset inside
+         * ±`scale * cover / 2` per axis, the shift that puts the photo's own
+         * edge at the frame centre — with [coverX]/[coverY] from
+         * [coverFractions] every point of the photo can reach the centre at
+         * any scale (a point at normalised photo position p needs offset
+         * `(0.5 - p) * scale * cover`, and |0.5 - p| <= 0.5).
          */
         fun clamp(
             t: PhotoTransform,
             coverX: Float = 1f,
             coverY: Float = 1f,
+            zoomMin: Float = Tunables.photoZoomMin,
+            zoomMax: Float = Tunables.photoZoomMax,
         ): PhotoTransform {
-            val s = t.scale.coerceIn(Tunables.photoZoomMin, Tunables.photoZoomMax)
+            val s = t.scale.coerceIn(zoomMin, zoomMax)
             val maxOffX = s * coverX / Tunables.photoOffsetClampDivisor
             val maxOffY = s * coverY / Tunables.photoOffsetClampDivisor
             return PhotoTransform(
@@ -125,8 +130,16 @@ data class Tile(
     val fadeInMs: Int = Tunables.fadeInDefaultMs,
     val fadeOutMs: Int = Tunables.fadeOutDefaultMs,
     val gainDbX10: Int = Tunables.gainDefaultDbX10,
+    // UX12 §2: the per-tile five-band equalizer — one value per band in
+    // tenths of dB (band order = [Tunables.eqBandFreqsHz]); the default list
+    // is silence. A `List` (value equality) so the editor's draft state keeps
+    // structural equality; the audio layer converts to `IntArray` per buffer.
+    val eqDbX10: List<Int> = List(Tunables.eqBandCount) { Tunables.eqDefaultDbX10 },
     val updatedAt: Long = 0L,
 )
+
+/** UX12 §2: the equalizer as the audio layer's `IntArray` (one allocation per retarget). */
+fun Tile.eqDbX10Array(): IntArray = IntArray(Tunables.eqBandCount) { eqDbX10[it] }
 
 /** True when the tile has an audio clip assigned and a resolvable [audioUri]. */
 val Tile.hasAudio: Boolean
@@ -135,15 +148,17 @@ val Tile.hasAudio: Boolean
 /**
  * REL1 §1: a tile "carries data" when it has at least one of: name, photo,
  * track, a colour other than [TileColor.GREY], or track parameters (fade /
- * gain) different from the defaults. The grid shrink ([GridShrinker]) uses
- * this to decide what must survive a smaller grid.
+ * gain / equalizer, UX12 §2) different from the defaults. The grid shrink
+ * ([GridShrinker]) uses this to decide what must survive a smaller grid.
  */
 val Tile.hasData: Boolean
     get() = name.isNotEmpty() || photoPath != null || audioUri != null ||
         color != TileColor.GREY ||
         fadeInMs != Tunables.fadeInDefaultMs ||
         fadeOutMs != Tunables.fadeOutDefaultMs ||
-        gainDbX10 != Tunables.gainDefaultDbX10
+        gainDbX10 != Tunables.gainDefaultDbX10 ||
+        // UX12 §2: a non-default equalizer band is track data too.
+        eqDbX10.any { it != Tunables.eqDefaultDbX10 }
 
 /**
  * The 28 empty tiles that always exist in the store (3.1). Positions 0..27, no name,

@@ -114,7 +114,7 @@ class P4ClipSweepTest {
 
     /** Play one clip through the full PlaybackEngine; return true if it reached STATE_ENDED. */
     private fun playClip(uri: Uri, startMs: Long, endMs: Long): Boolean {
-        RenderersFactoryProvider.factoryFor = { c, g -> DebugRenderersFactory(c, g) }
+        RenderersFactoryProvider.factoryFor = { c, g, eq -> DebugRenderersFactory(c, g, eq) }
         val engine = PlaybackEngine(ctx)
         val tile = Tile(position = 0, audioUri = uri.toString(), startMs = startMs, endMs = endMs)
         onMain { engine.onTileTap(tile) }

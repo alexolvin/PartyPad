@@ -1,6 +1,7 @@
 package io.github.alexolvin.partypad.media
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -23,7 +24,12 @@ object StorageAccess {
     /** The `package:<name>` URI of the «All files access» settings screen. */
     fun allFilesSettingsUri(packageName: String): Uri = Uri.parse("package:$packageName")
 
-    /** The intent that opens the per-app all-files access screen. */
+    /**
+     * The intent that opens the per-app all-files access screen.
+     * The constant requires API 30; every call site guards with
+     * [Build.VERSION_CODES.R] before invoking this function.
+     */
+    @SuppressLint("InlinedApi")
     fun settingsIntent(context: Context): Intent =
         Intent(
             Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayArrow
@@ -60,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -84,6 +86,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.alexolvin.partypad.R
+import io.github.alexolvin.partypad.config.StandardConstants.HALF_F
 import io.github.alexolvin.partypad.config.ThemeTokens
 import io.github.alexolvin.partypad.config.Tunables
 import io.github.alexolvin.partypad.domain.GainSnap
@@ -137,6 +140,12 @@ fun EditorScreen(
     waveform: WaveformUi?,
     showPhotoSheet: Boolean,
     playingSource: PreviewSource?,
+    /** UX12 §1: the quantized playback position the «^» buttons set — the
+     *  screen uses it only for the enabled state; the activity applies it. */
+    boundaryTargetMs: Long,
+    /** UX12 §1: playback has occurred since the editor opened — the «^»
+     *  buttons stay disabled until the first run. */
+    hasPlayback: Boolean,
     onNameChange: (String) -> Unit,
     onColorChange: (TileColor) -> Unit,
     onTransformChange: (PhotoTransform) -> Unit,
@@ -153,6 +162,9 @@ fun EditorScreen(
     onFadeInChange: (Int) -> Unit,
     onFadeOutChange: (Int) -> Unit,
     onGainChange: (Int) -> Unit,
+    /** UX12 §2: (band index, value in tenths of a dB) — the activity clamps,
+     *  persists the group and retargets the live EQ processor. */
+    onEqChange: (Int, Int) -> Unit,
     onBack: () -> Unit,
 ) {
     // The outer box is finite (no scroll inside it) so the preview geometry can
@@ -262,6 +274,8 @@ fun EditorScreen(
                 BoundaryRow(
                     startMs = waveform?.startMs ?: draft.startMs ?: 0L,
                     endMs = waveform?.endMs ?: draft.endMs ?: 0L,
+                    targetMs = boundaryTargetMs,
+                    hasPlayback = hasPlayback,
                     onWaveformAction = onWaveformAction,
                 )
             }
@@ -278,6 +292,13 @@ fun EditorScreen(
             // Band D — the three param regulators.
             EditorBand(mid = true) {
                 ParamSliderColumns(draft, onFadeInChange, onFadeOutChange, onGainChange)
+            }
+            SectionDivider()
+            // UX12 §2: the five-band equalizer — its own band under the
+            // regulators (the same band colour and rounding language as the
+            // regulator panel), above the feedback link.
+            EditorBand(mid = true) {
+                EqPanel(eqDbX10 = draft.eqDbX10, onEqChange = onEqChange)
             }
             SectionDivider()
             // Band E — DS4 §5.2: the second feedback location — the «Написать
@@ -723,19 +744,30 @@ private fun TrackField(
 }
 
 /**
- * DS5 §2.6: the boundary buttons — four EQUAL outlined buttons across the full
- * width (64 dp high, 8 dp gaps, «‹ › ‹ ›»), the «Начало» label centred under
- * the left pair and «Конец» under the right one. ICON1 §2: the labels use
- * [TimeCode.formatTenths] — `M:SS.d` with the tenths digit ALWAYS present, so
- * the 0.1 s nudge step is visible at every value («0:00.0», «0:20.0»).
+ * DS5 §2.6 / UX12 §1: the boundary buttons — six EQUAL outlined buttons across
+ * the full width (56 dp high, 8 dp gaps, «‹ ^ › ‹ ^ ›»), the «Начало» label
+ * centred under the left triple and «Конец» under the right one. The two «^»
+ * (UX12 §1) jump the boundary to the current playback position: disabled until
+ * playback has occurred since the editor opened ([hasPlayback]), and disabled
+ * again when the position would break the clip order — the existing
+ * [Tunables.minClipMs] rule (Start ≤ End − minClip, End ≥ Start + minClip, the
+ * same bound [WaveformGeometry] clamps the handles to). ICON1 §2: the labels
+ * use [TimeCode.formatTenths] — `M:SS.d` with the tenths digit ALWAYS present,
+ * so the 0.1 s nudge step is visible at every value («0:00.0», «0:20.0»).
  */
 @Composable
 private fun BoundaryRow(
     startMs: Long,
     endMs: Long,
+    targetMs: Long,
+    hasPlayback: Boolean,
     onWaveformAction: (WaveformAction) -> Unit,
 ) {
     val gap = ThemeTokens.editorNudgePairGapDp
+    // UX12 §1.4: a «^» whose position would violate the clip order is
+    // disabled — the same comparison the handle clamps encode.
+    val startSetEnabled = hasPlayback && targetMs <= endMs - Tunables.minClipMs
+    val endSetEnabled = hasPlayback && targetMs >= startMs + Tunables.minClipMs
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -753,6 +785,14 @@ private fun BoundaryRow(
                 onClick = { onWaveformAction(WaveformAction.Nudge(WaveformHandle.START, -1)) },
             )
             BoundaryButton(
+                tag = "btn_set_start_to_position",
+                icon = Icons.Filled.KeyboardArrowUp,
+                description = stringResource(R.string.editor_waveform_start_set),
+                modifier = Modifier.weight(1f),
+                enabled = startSetEnabled,
+                onClick = { onWaveformAction(WaveformAction.SetStartToPosition) },
+            )
+            BoundaryButton(
                 tag = "btn_nudge_start_plus",
                 icon = Icons.Filled.KeyboardArrowRight,
                 description = stringResource(R.string.editor_waveform_start_plus),
@@ -765,6 +805,14 @@ private fun BoundaryRow(
                 description = stringResource(R.string.editor_waveform_end_minus),
                 modifier = Modifier.weight(1f),
                 onClick = { onWaveformAction(WaveformAction.Nudge(WaveformHandle.END, -1)) },
+            )
+            BoundaryButton(
+                tag = "btn_set_end_to_position",
+                icon = Icons.Filled.KeyboardArrowUp,
+                description = stringResource(R.string.editor_waveform_end_set),
+                modifier = Modifier.weight(1f),
+                enabled = endSetEnabled,
+                onClick = { onWaveformAction(WaveformAction.SetEndToPosition) },
             )
             BoundaryButton(
                 tag = "btn_nudge_end_plus",
@@ -821,6 +869,9 @@ private fun BoundaryButton(
     icon: ImageVector,
     description: String,
     modifier: Modifier = Modifier,
+    /** UX12 §1: the «^» buttons disable until playback exists / the order
+     *  allows the jump; a disabled button keeps its place and dims the glyph. */
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -836,14 +887,14 @@ private fun BoundaryButton(
                 palette.editorBoundaryOutline,
                 shape,
             )
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = palette.onSurface,
+            tint = if (enabled) palette.onSurface else palette.onSurfaceVariant,
             modifier = Modifier.size(ThemeTokens.editorIconButtonGlyphDp),
         )
     }
@@ -1256,6 +1307,199 @@ private fun ParamRegulator(
                 )
             }
         }
+    }
+}
+
+/** UX12 §2: the frequency label under each slider — the task's 60/230/910/4K/14K. */
+private fun eqFreqLabel(hz: Int): String =
+    if (hz >= Tunables.freqKiloHz) "${hz / Tunables.freqKiloHz}K" else hz.toString()
+
+/**
+ * UX12 §2: the five-band parametric equalizer — the scale column (+12 / 0 /
+ * −12) at the left, the five vertical sliders at the right, the frequency
+ * labels under the tracks. Each slider: a thin rounded track, the accent fill
+ * from the track bottom up to the thumb, and a ROUND thumb whose diameter is
+ * the height of the frequency-label row (measured at composition with the same
+ * style the labels render with; the UX12 report carries the dp value). Every
+ * change goes through [onEqChange] — the activity clamps to ±12 dB, persists
+ * the EQ group and retargets the live processor (the UX8 path).
+ */
+@Composable
+private fun EqPanel(
+    eqDbX10: List<Int>,
+    onEqChange: (Int, Int) -> Unit,
+) {
+    val labelStyle = MaterialTheme.typography.bodySmall
+    val freqLabels = Tunables.eqBandFreqsHz.map(::eqFreqLabel)
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    // The thumb diameter = the frequency-label row height (task §2: «движок
+    // круглый… диаметр — по высоте строки подписи частот»).
+    val thumbDp = remember(freqLabels, labelStyle) {
+        with(density) {
+            freqLabels.maxOf { label ->
+                textMeasurer.measure(label, labelStyle).size.height.toFloat()
+            }.toDp()
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("editor_eq_panel"),
+        verticalAlignment = Alignment.Top,
+    ) {
+        // The scale: +12 at the track top, 0 at its middle, −12 at its bottom.
+        Column(
+            modifier = Modifier
+                .width(ThemeTokens.editorEqScaleWidthDp)
+                .height(ThemeTokens.editorEqTrackHeightDp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "+12",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = labelStyle,
+                maxLines = 1,
+            )
+            Text(
+                text = "0",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = labelStyle,
+                maxLines = 1,
+            )
+            Text(
+                text = "${MINUS_SIGN}12",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = labelStyle,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.width(ThemeTokens.editorEqScaleGapDp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ThemeTokens.editorEqBandGapDp),
+        ) {
+            Tunables.eqBandFreqsHz.forEachIndexed { band, hz ->
+                EqBandSlider(
+                    valueDbX10 = eqDbX10.getOrElse(band) { Tunables.eqDefaultDbX10 },
+                    label = freqLabels[band],
+                    testTag = "eq_slider_$band",
+                    thumbDp = thumbDp,
+                    modifier = Modifier.weight(1f),
+                    onValueChange = { onEqChange(band, it) },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * UX12 §2: one EQ band — the thin vertical track with the accent fill from its
+ * bottom up to the round thumb. A tap or drag anywhere on the column maps the
+ * finger y to the value (top = +12 dB, bottom = −12 dB), snapped to the 0.5 dB
+ * step grid; inside ±0.5 dB the value snaps to 0 with ONE haptic tick on
+ * ENTERING the zone — the volume regulator's rule ([GainSnap], UX7 §3) applied
+ * per band (the zone state is per slider instance).
+ */
+@Composable
+private fun EqBandSlider(
+    valueDbX10: Int,
+    label: String,
+    testTag: String,
+    thumbDp: Dp,
+    modifier: Modifier = Modifier,
+    onValueChange: (Int) -> Unit,
+) {
+    val palette = LocalPalette.current
+    val haptics: HapticFeedback = LocalHapticFeedback.current
+    var inZeroZone by remember { mutableStateOf(false) }
+    // The gesture closure must not freeze the first composition's values.
+    val currentValue by rememberUpdatedState(valueDbX10)
+    val onValueState = rememberUpdatedState(onValueChange)
+    val description = stringResource(
+        R.string.editor_eq_band,
+        label,
+        valueDbX10 / Tunables.eqDbX10PerDb.toFloat(),
+    )
+    val trackHeightPx = with(LocalDensity.current) {
+        ThemeTokens.editorEqTrackHeightDp.toPx()
+    }
+
+    fun applyY(y: Float) {
+        val t = (1f - y / trackHeightPx).coerceIn(0f, 1f)
+        val raw = Tunables.eqMinDbX10 + t * (Tunables.eqMaxDbX10 - Tunables.eqMinDbX10)
+        val stepped = (raw / Tunables.eqStepDbX10).roundToInt() * Tunables.eqStepDbX10
+        val inZone = GainSnap.inZeroZone(stepped)
+        if (inZone && !inZeroZone) {
+            haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+        }
+        inZeroZone = inZone
+        val snapped = GainSnap.snapDbX10(stepped)
+        if (snapped != currentValue) onValueState.value(snapped)
+    }
+
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(ThemeTokens.editorEqTrackHeightDp)
+                .testTag(testTag)
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        applyY(down.position.y)
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.pressed } ?: break
+                            applyY(change.position.y)
+                            change.consume()
+                        }
+                    }
+                }
+                .semantics { contentDescription = description },
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val trackW = ThemeTokens.editorEqTrackWidthDp.toPx()
+                val corner = ThemeTokens.editorEqTrackCornerDp.toPx()
+                val cx = size.width * HALF_F
+                val span = (Tunables.eqMaxDbX10 - Tunables.eqMinDbX10).toFloat()
+                val t = ((currentValue - Tunables.eqMinDbX10) / span).coerceIn(0f, 1f)
+                val thumbR = thumbDp.toPx() * HALF_F
+                // The thumb centre stays inside the canvas, so the round thumb
+                // is never half-cut at the ±12 dB extremes.
+                val thumbCy = (size.height - t * size.height).coerceIn(
+                    thumbR, size.height - thumbR,
+                )
+                // The thin track.
+                drawRoundRect(
+                    color = palette.editorSliderInactive,
+                    topLeft = Offset(cx - trackW * HALF_F, 0f),
+                    size = Size(trackW, size.height),
+                    cornerRadius = CornerRadius(corner, corner),
+                )
+                // The accent fill: from the track bottom up to the thumb.
+                drawRoundRect(
+                    color = palette.accent,
+                    topLeft = Offset(cx - trackW * HALF_F, thumbCy),
+                    size = Size(trackW, size.height - thumbCy),
+                    cornerRadius = CornerRadius(corner, corner),
+                )
+                // The round thumb (the mockup's elongated one is not used).
+                drawCircle(
+                    color = palette.editorEqThumb,
+                    radius = thumbDp.toPx() * HALF_F,
+                    center = Offset(cx, thumbCy),
+                )
+            }
+        }
+        Spacer(Modifier.height(ThemeTokens.editorEqLabelGapDp))
+        Text(
+            text = label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+        )
     }
 }
 

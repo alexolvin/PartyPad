@@ -78,7 +78,7 @@ class U2PreviewTest {
         // filesDir persists on the device and the counter restarts at 1, so the
         // fresh capture overwrites a leftover and looks "not fresh".
         val idx = ++captureIdx
-        RenderersFactoryProvider.factoryFor = { c, g -> DebugRenderersFactory(c, g) }
+        RenderersFactoryProvider.factoryFor = { c, g, eq -> DebugRenderersFactory(c, g, eq) }
         val engine = PlaybackEngine(ctx)
         onMain { engine.startPreview(previewTile(uri, startMs, endMs)) }
         val ended = waitForEnd(engine)

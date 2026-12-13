@@ -1,6 +1,7 @@
 package io.github.alexolvin.partypad.data
 
 import androidx.room.withTransaction
+import io.github.alexolvin.partypad.config.Tunables
 import io.github.alexolvin.partypad.domain.GridSpec
 import io.github.alexolvin.partypad.domain.PhotoTransform
 import io.github.alexolvin.partypad.domain.Tile
@@ -78,6 +79,18 @@ class TileRepository(private val db: AppDatabase) {
 
     suspend fun updateParams(id: String, fadeInMs: Int, fadeOutMs: Int, gainDbX10: Int) =
         dao.updateParams(id, fadeInMs, fadeOutMs, gainDbX10, System.currentTimeMillis())
+
+    /** UX12 §2: the equalizer group — the five eq columns, nothing else (DS3 §1.1). */
+    suspend fun updateEq(id: String, eqDbX10: List<Int>) =
+        dao.updateEq(
+            id,
+            eqDbX10.getOrElse(0) { Tunables.eqDefaultDbX10 },
+            eqDbX10.getOrElse(1) { Tunables.eqDefaultDbX10 },
+            eqDbX10.getOrElse(2) { Tunables.eqDefaultDbX10 },
+            eqDbX10.getOrElse(3) { Tunables.eqDefaultDbX10 },
+            eqDbX10.getOrElse(4) { Tunables.eqDefaultDbX10 },
+            System.currentTimeMillis(),
+        )
 
     /**
      * Atomically replace every tile row in a single transaction (3.3.4 position

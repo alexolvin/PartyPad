@@ -12,8 +12,10 @@ import org.json.JSONObject
  * the archive-relative references: `"photo": "photos/<n>.jpg"|null` and
  * `"track": {"file", "display_name", "duration_ms"}|null`, `<n>` = tile
  * position. Since `format_version` 2 the tile carries `color_key` (the
- * lowercase [TileColor] key); a v1 document's `gender` is translated on
- * import by the same map as the Room migration (MALE→blue, FEMALE→pink,
+ * lowercase [TileColor] key); since `format_version` 3 it carries
+ * `eq_db_x10` (UX12 §2 — five equalizer bands in tenths of a dB; a v1–v2
+ * document imports with zero bands). A v1 document's `gender` is translated
+ * on import by the same map as the Room migration (MALE→blue, FEMALE→pink,
  * NONE→grey). The settings object holds every DataStore key except
  * `app_locale`.
  */
@@ -40,6 +42,9 @@ data class PpadTileEntry(
     val fadeInMs: Int,
     val fadeOutMs: Int,
     val gainDbX10: Int,
+    /** UX12 §2: the five equalizer bands in tenths of a dB (format v3);
+     *  v1–v2 documents import with the store default (all zeros). */
+    val eqDbX10: List<Int> = List(Tunables.eqBandCount) { Tunables.eqDefaultDbX10 },
     val photo: String?,
     val track: PpadTrackEntry?,
 )
@@ -61,6 +66,11 @@ data class PpadManifest(
 fun PpadManifest.toJsonObject(): JSONObject {
     val tilesArray = JSONArray()
     tiles.forEach { tile ->
+        // UX12 §2: the equalizer bands travel as a JSON array of five ints
+        // (tenths of a dB); built element-wise — JSONArray has no collection
+        // constructor on every runtime this suite sees.
+        val eqArray = JSONArray()
+        tile.eqDbX10.forEach { eqArray.put(it) }
         val o = JSONObject()
             .put("position", tile.position)
             .put("name", tile.name)
@@ -75,6 +85,7 @@ fun PpadManifest.toJsonObject(): JSONObject {
             .put("fade_in_ms", tile.fadeInMs)
             .put("fade_out_ms", tile.fadeOutMs)
             .put("gain_db_x10", tile.gainDbX10)
+            .put("eq_db_x10", eqArray)
         tile.photo?.let { o.put("photo", it) } ?: o.put("photo", JSONObject.NULL)
         val track = tile.track
         if (track == null) {
@@ -136,6 +147,16 @@ fun JSONObject.toManifest(): PpadManifest {
             fadeInMs = o.optInt("fade_in_ms", Tunables.fadeInDefaultMs),
             fadeOutMs = o.optInt("fade_out_ms", Tunables.fadeOutDefaultMs),
             gainDbX10 = o.optInt("gain_db_x10", Tunables.gainDefaultDbX10),
+            // UX12 §2: v1–v2 documents carry no eq_db_x10 — the equalizer
+            // imports as zero bands; values outside the ±12 dB range (a
+            // hand-edited document) are clamped, the same clamp the editor
+            // and the Room read path apply.
+            eqDbX10 = o.optJSONArray("eq_db_x10")?.let { arr ->
+                List(Tunables.eqBandCount) { i ->
+                    arr.optInt(i, Tunables.eqDefaultDbX10)
+                        .coerceIn(Tunables.eqMinDbX10, Tunables.eqMaxDbX10)
+                }
+            } ?: List(Tunables.eqBandCount) { Tunables.eqDefaultDbX10 },
             photo = o.optStringOrNull("photo"),
             track = track?.let {
                 PpadTrackEntry(

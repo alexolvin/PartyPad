@@ -41,6 +41,7 @@
         <item quantity="many">%1$d piastrelle importate</item>
         <item quantity="other">%1$d piastrelle importate</item>
     </plurals>
+    <string name="settings_backup_import_pre_eq">Questo file è anteriore all\'equalizzazione — le piastrelle non riportano impostazioni di equalizzazione</string>
     <string name="settings_backup_confirm">Le piastrelle e le impostazioni attuali saranno sostituite</string>
     <string name="settings_backup_confirm_replace">Sostituisci</string>
     <string name="settings_backup_confirm_cancel">Annulla</string>
@@ -86,6 +87,11 @@
     <string name="editor_waveform_start_plus">Inizio +0.1 s</string>
     <string name="editor_waveform_end_minus">Fine −0.1 s</string>
     <string name="editor_waveform_end_plus">Fine +0.1 s</string>
+    <!-- UX12 §1: the «^» buttons jump a boundary to the playback position. -->
+    <string name="editor_waveform_start_set">Imposta inizio alla posizione di riproduzione</string>
+    <string name="editor_waveform_end_set">Imposta fine alla posizione di riproduzione</string>
+    <!-- UX12 §2: EQ slider contentDescription — band label and the value in dB. -->
+    <string name="editor_eq_band">Banda di equalizzazione %1$s: %2$.1f dB</string>
     <string name="editor_waveform_unavailable">Forma d\'onda non disponibile</string>
     <string name="editor_waveform_handle_start">Maniglia iniziale</string>
     <string name="editor_waveform_handle_end">Maniglia finale</string>

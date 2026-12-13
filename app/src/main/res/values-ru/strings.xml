@@ -49,6 +49,7 @@
         <item quantity="many">Импортировано %1$d плиток</item>
         <item quantity="other">Импортировано %1$d плиток</item>
     </plurals>
+    <string name="settings_backup_import_pre_eq">В этом файле нет настроек эквалайзера — он создан до его появления</string>
     <string name="settings_backup_confirm">Текущие плитки и настройки будут заменены</string>
     <string name="settings_backup_confirm_replace">Заменить</string>
     <string name="settings_backup_confirm_cancel">Отмена</string>
@@ -104,6 +105,11 @@
     <string name="editor_waveform_start_plus">Начало +0.1 с</string>
     <string name="editor_waveform_end_minus">Конец −0.1 с</string>
     <string name="editor_waveform_end_plus">Конец +0.1 с</string>
+    <!-- UX12 §1: the «^» buttons jump a boundary to the playback position. -->
+    <string name="editor_waveform_start_set">Начало — на место воспроизведения</string>
+    <string name="editor_waveform_end_set">Конец — на место воспроизведения</string>
+    <!-- UX12 §2: EQ slider contentDescription — band label and the value in dB. -->
+    <string name="editor_eq_band">Полоса эквалайзера %1$s: %2$.1f дБ</string>
     <!-- DS2 §3.7: подписи пар границ с временем под каждой парой -->
     <string name="editor_waveform_unavailable">Волновая форма недоступна</string>
     <string name="editor_waveform_handle_start">Ручка начала</string>

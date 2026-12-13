@@ -43,6 +43,7 @@
         <item quantity="one">Imported %1$d tile</item>
         <item quantity="other">Imported %1$d tiles</item>
     </plurals>
+    <string name="settings_backup_import_pre_eq">This file predates the equalizer — its tiles carry no EQ settings</string>
     <string name="settings_backup_confirm">Current tiles and settings will be replaced</string>
     <string name="settings_backup_confirm_replace">Replace</string>
     <string name="settings_backup_confirm_cancel">Cancel</string>
@@ -98,6 +99,11 @@
     <string name="editor_waveform_start_plus">Start +0.1 s</string>
     <string name="editor_waveform_end_minus">End −0.1 s</string>
     <string name="editor_waveform_end_plus">End +0.1 s</string>
+    <!-- UX12 §1: the «^» buttons jump a boundary to the playback position. -->
+    <string name="editor_waveform_start_set">Set start to playback position</string>
+    <string name="editor_waveform_end_set">Set end to playback position</string>
+    <!-- UX12 §2: EQ slider contentDescription — band label and the value in dB. -->
+    <string name="editor_eq_band">EQ band %1$s: %2$.1f dB</string>
     <!-- DS2 §3.7: boundary pair labels with the time under each pair -->
     <string name="editor_waveform_unavailable">Waveform unavailable</string>
     <string name="editor_waveform_handle_start">Start handle</string>

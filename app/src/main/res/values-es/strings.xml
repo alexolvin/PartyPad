@@ -41,6 +41,7 @@
         <item quantity="many">Importadas %1$d losas</item>
         <item quantity="other">Importadas %1$d losas</item>
     </plurals>
+    <string name="settings_backup_import_pre_eq">Este archivo es anterior al ecualizador — las losas no llevan ajustes de ecualización</string>
     <string name="settings_backup_confirm">Las losas y los ajustes actuales se reemplazarán</string>
     <string name="settings_backup_confirm_replace">Reemplazar</string>
     <string name="settings_backup_confirm_cancel">Cancelar</string>
@@ -86,6 +87,11 @@
     <string name="editor_waveform_start_plus">Inicio +0.1 s</string>
     <string name="editor_waveform_end_minus">Fin −0.1 s</string>
     <string name="editor_waveform_end_plus">Fin +0.1 s</string>
+    <!-- UX12 §1: the «^» buttons jump a boundary to the playback position. -->
+    <string name="editor_waveform_start_set">Fijar inicio en la posición de reproducción</string>
+    <string name="editor_waveform_end_set">Fijar fin en la posición de reproducción</string>
+    <!-- UX12 §2: EQ slider contentDescription — band label and the value in dB. -->
+    <string name="editor_eq_band">Banda de ecualización %1$s: %2$.1f dB</string>
     <string name="editor_waveform_unavailable">Forma de onda no disponible</string>
     <string name="editor_waveform_handle_start">Asa de inicio</string>
     <string name="editor_waveform_handle_end">Asa de fin</string>

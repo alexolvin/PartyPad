@@ -33,13 +33,17 @@ object PlayerFactory {
     /**
      * @param gainDbX10 the tapped tile's volume trim (UX3 §1.3), handed to the
      *  tile-gain processor before `prepare()` so it is visible in `onConfigure`.
+     * @param eqDbX10 the tapped tile's equalizer bands (UX12 §2), handed to the
+     *  EQ processor in the same way (before the gain in the chain).
      * @param onRenderers UX7 §4.6: invoked with the chosen renderers factory
-     *  before `build()` — the engine captures its [LiveGainSink] so the gain of
-     *  a RUNNING clip can be retargeted live without rebuilding the player.
+     *  before `build()` — the engine captures its [LiveGainSink] and [LiveEqSink]
+     *  so the gain / bands of a RUNNING clip can be retargeted live without
+     *  rebuilding the player.
      */
     fun create(
         context: Context,
         gainDbX10: Int = Tunables.gainDefaultDbX10,
+        eqDbX10: IntArray = IntArray(Tunables.eqBandCount) { Tunables.eqDefaultDbX10 },
         onRenderers: ((RenderersFactory) -> Unit)? = null,
     ): ExoPlayer {
         val attributes = AudioAttributes.Builder()
@@ -61,8 +65,8 @@ object PlayerFactory {
             .setMediaSourceFactory(mediaSourceFactory)
         // Debug installs the capture chain through RenderersFactoryProvider (4.3);
         // release falls back to the tile-gain-only factory (UX3 §1.3).
-        val renderers = RenderersFactoryProvider.factoryFor?.invoke(context, gainDbX10)
-            ?: TileRenderersFactory(context, gainDbX10)
+        val renderers = RenderersFactoryProvider.factoryFor?.invoke(context, gainDbX10, eqDbX10)
+            ?: TileRenderersFactory(context, gainDbX10, eqDbX10)
         onRenderers?.invoke(renderers)
         builder.setRenderersFactory(renderers)
         return builder.build()

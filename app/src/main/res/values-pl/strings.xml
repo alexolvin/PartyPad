@@ -44,6 +44,7 @@
         <item quantity="many">Zaimportowano %1$d płytek</item>
         <item quantity="other">Zaimportowano %1$d płytek</item>
     </plurals>
+    <string name="settings_backup_import_pre_eq">Ten plik jest starszy niż korektor — płytki nie niosą ustawień korektora</string>
     <string name="settings_backup_confirm">Bieżące płytki i ustawienia zostaną zastąpione</string>
     <string name="settings_backup_confirm_replace">Zastąp</string>
     <string name="settings_backup_confirm_cancel">Anuluj</string>
@@ -89,6 +90,11 @@
     <string name="editor_waveform_start_plus">Początek +0.1 s</string>
     <string name="editor_waveform_end_minus">Koniec −0.1 s</string>
     <string name="editor_waveform_end_plus">Koniec +0.1 s</string>
+    <!-- UX12 §1: the «^» buttons jump a boundary to the playback position. -->
+    <string name="editor_waveform_start_set">Ustaw początek na pozycji odtwarzania</string>
+    <string name="editor_waveform_end_set">Ustaw koniec na pozycji odtwarzania</string>
+    <!-- UX12 §2: EQ slider contentDescription — band label and the value in dB. -->
+    <string name="editor_eq_band">Pasmo korektora %1$s: %2$.1f dB</string>
     <string name="editor_waveform_unavailable">Forma fali niedostępna</string>
     <string name="editor_waveform_handle_start">Uchwyt początku</string>
     <string name="editor_waveform_handle_end">Uchwyt końca</string>

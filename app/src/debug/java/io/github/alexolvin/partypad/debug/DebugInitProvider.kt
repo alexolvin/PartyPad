@@ -27,8 +27,8 @@ class DebugInitProvider : ContentProvider() {
     override fun onCreate(): Boolean {
         val appContext = context ?: return true
         PlaybackEventObserverProvider.observer = DebugPlaybackEventObserver()
-        RenderersFactoryProvider.factoryFor = { ctx, gainDbX10 ->
-            DebugRenderersFactory(ctx, gainDbX10)
+        RenderersFactoryProvider.factoryFor = { ctx, gainDbX10, eqDbX10 ->
+            DebugRenderersFactory(ctx, gainDbX10, eqDbX10)
         }
         PlaybackEngine.playerDebugHook = DebugPlayerObserver::attach
         // WP5 §1.1: the crash-surviving file journal (ring in filesDir +

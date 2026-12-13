@@ -234,11 +234,20 @@ class UX10ImportJvmTest {
         assertNull(t2.audioUri)
         assertNull(t2.photoPath)
 
-        // The rest of the store stayed at the seeded defaults.
+        // UX12 §2: v1–v2 archives carry no eq_db_x10 — every imported tile's
+        // equalizer is the zero default, and the rest of the store stayed at
+        // the seeded defaults.
         for (pos in 3 until Tunables.totalTiles) {
             val t = after.first { it.position == pos }
             assertEquals("tile $pos", TileColor.GREY, t.color)
             assertNull(t.audioUri)
+        }
+        for (t in after) {
+            assertEquals(
+                "tile ${t.position} eq must be zero after a v1/v2 import",
+                List(Tunables.eqBandCount) { Tunables.eqDefaultDbX10 },
+                t.eqDbX10,
+            )
         }
         // Settings travelled with the archive.
         assertEquals(6, settings.gridLong.first())
@@ -383,6 +392,83 @@ class UX10ImportJvmTest {
             assertEquals(Tunables.gainDefaultDbX10, t5.gainDbX10)
             assertNull(t5.audioUri)
             assertNull(t5.photoPath)
+        }
+    }
+
+    // ---- UX12 §2: the v3 archive round trip and the EQ clamp -------------------
+
+    @Test
+    fun v3RoundTripKeepsEq() {
+        runBlocking {
+            seed()
+            val eq = listOf(120, -60, 0, 45, -120)
+            tileRepository.upsertAll(
+                tileRepository.loadAll().map {
+                    if (it.position == 0) it.copy(eqDbX10 = eq) else it
+                },
+            )
+            val file = File(File(ctx.filesDir, "export").apply { mkdirs() }, "ux12-v3.ppad")
+            ppadBackup.exportToStream(FileOutputStream(file)) { _, _ -> }
+            // The manifest is format_version 3 and carries eq_db_x10 per tile.
+            java.util.zip.ZipFile(file).use { z ->
+                val man = JSONObject(
+                    z.getInputStream(z.getEntry("manifest.json")).readBytes()
+                        .toString(Charsets.UTF_8),
+                )
+                assertEquals(3, man.getInt("format_version"))
+                val tiles = man.getJSONArray("tiles")
+                var found = false
+                for (i in 0 until tiles.length()) {
+                    val entry = tiles.getJSONObject(i)
+                    if (entry.getInt("position") == 0) {
+                        found = true
+                        val arr = entry.getJSONArray("eq_db_x10")
+                        assertEquals(Tunables.eqBandCount, arr.length())
+                        for (b in eq.indices) assertEquals(eq[b], arr.getInt(b))
+                    }
+                }
+                assertTrue("tile 0 missing from the manifest", found)
+            }
+            ppadBackup.importFromStream(FileInputStream(file))
+            val t0 = tileRepository.loadAll().first { it.position == 0 }
+            assertEquals("v3 round trip must keep the EQ", eq, t0.eqDbX10)
+        }
+    }
+
+    @Test
+    fun v3EqValuesClampToRange() {
+        runBlocking {
+            seed()
+            val tilesArray = JSONArray()
+            for (pos in 0 until Tunables.totalTiles) {
+                val o = JSONObject()
+                    .put("position", pos)
+                    .put("name", "T$pos")
+                    .put("photo", JSONObject.NULL)
+                    .put("track", JSONObject.NULL)
+                if (pos == 0) {
+                    // Task §3: 200 → 120; −200 → −120; the middle survives.
+                    o.put(
+                        "eq_db_x10",
+                        JSONArray().put(200).put(-200).put(500).put(0).put(-500),
+                    )
+                }
+                tilesArray.put(o)
+            }
+            val doc = JSONObject()
+                .put("format", "partypad")
+                .put("format_version", 3)
+                .put("app_version", "test-ux12")
+                .put("created_utc", "")
+                .put("settings", JSONObject())
+                .put("tiles", tilesArray)
+            val file = File(File(ctx.filesDir, "export").apply { mkdirs() }, "ux12-clamp.ppad")
+            PpadArchive.build(FileOutputStream(file), doc.toString(), emptyList())
+
+            val rows = ppadBackup.importFromStream(FileInputStream(file))
+            assertEquals(Tunables.totalTiles, rows)
+            val t0 = tileRepository.loadAll().first { it.position == 0 }
+            assertEquals(listOf(120, -120, 120, 0, -120), t0.eqDbX10)
         }
     }
 

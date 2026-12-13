@@ -41,6 +41,7 @@
         <item quantity="many">%1$d azulejos importados</item>
         <item quantity="other">%1$d azulejos importados</item>
     </plurals>
+    <string name="settings_backup_import_pre_eq">Este arquivo é anterior à equalização — os azulejos não trazem ajustes de equalização</string>
     <string name="settings_backup_confirm">Os azulejos e as configurações atuais serão substituídos</string>
     <string name="settings_backup_confirm_replace">Substituir</string>
     <string name="settings_backup_confirm_cancel">Cancelar</string>
@@ -86,6 +87,11 @@
     <string name="editor_waveform_start_plus">Início +0.1 s</string>
     <string name="editor_waveform_end_minus">Fim −0.1 s</string>
     <string name="editor_waveform_end_plus">Fim +0.1 s</string>
+    <!-- UX12 §1: the «^» buttons jump a boundary to the playback position. -->
+    <string name="editor_waveform_start_set">Definir início na posição de reprodução</string>
+    <string name="editor_waveform_end_set">Definir fim na posição de reprodução</string>
+    <!-- UX12 §2: EQ slider contentDescription — band label and the value in dB. -->
+    <string name="editor_eq_band">Banda de equalização %1$s: %2$.1f dB</string>
     <string name="editor_waveform_unavailable">Forma de onda indisponível</string>
     <string name="editor_waveform_handle_start">Alça de início</string>
     <string name="editor_waveform_handle_end">Alça de fim</string>

@@ -94,6 +94,12 @@ sealed interface WaveformAction {
     /** DS2 §3.8: Start = 0, End = end of track; the activity asks for
      *  confirmation («Сбросить границы отрезка?») before applying. */
     object ResetClip : WaveformAction
+    /** UX12 §1: the left «^» — the Start boundary jumps to the current
+     *  playback position (the activity quantizes it to the tenths). */
+    object SetStartToPosition : WaveformAction
+    /** UX12 §1: the right «^» — the End boundary jumps to the current
+     *  playback position. */
+    object SetEndToPosition : WaveformAction
 }
 
 /** Bookkeeping of one handle drag that entered the edge band (§3a.3): the scroll

@@ -78,6 +78,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -276,12 +277,22 @@ private fun SettingsMain(
         scope.launch {
             message = null
             try {
+                // EQ1: an old document HAS no equalizer — peek before the
+                // import so the success message can say so.
+                val formatVersion = backup.peekFormatVersion(uri)
                 val rows = backup.importFrom(uri)
-                message = res.getQuantityString(
+                val base = res.getQuantityString(
                     R.plurals.settings_backup_import_result,
                     rows,
                     rows,
                 )
+                message = if (formatVersion != null &&
+                    formatVersion < Tunables.ppadEqFirstVersion
+                ) {
+                    base + "\n" + res.getString(R.string.settings_backup_import_pre_eq)
+                } else {
+                    base
+                }
                 messageIsError = false
                 failedImportUri = null
             } catch (e: PpadException) {
@@ -1096,6 +1107,7 @@ private fun BackgroundPickerScreen(
                                         BackgroundSwatch(
                                             choice = choice,
                                             selected = current == AppBackground.Color(choice),
+                                            modifier = Modifier.weight(1f),
                                             onClick = {
                                                 scope.launch {
                                                     settings.setBgColor(
@@ -1221,39 +1233,53 @@ private fun BackgroundSwatch(
     choice: BackgroundChoice,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
     val (top, bottom) = choice.backgroundPair(palette)
     val cdText = stringResource(cdRes(choice))
-    Box(
-        modifier = Modifier
-            .testTag("sw_bg_" + choice.key)
-            .size(ThemeTokens.settingsBgSwatchDp)
-            .clip(CircleShape)
-            .background(Brush.verticalGradient(listOf(top, bottom)))
-            .border(
-                width = ThemeTokens.settingsBgSwatchBorderDp,
-                color = if (selected) {
-                    palette.accent
-                } else {
-                    palette.onSurface.copy(alpha = ThemeTokens.settingsBgBorderAlpha)
+    // Owner 2026-12-13: the swatch carries its name as a visible label — the
+    // auto pick was unrecognisable among plain circles.
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .testTag("sw_bg_" + choice.key)
+                .size(ThemeTokens.settingsBgSwatchDp)
+                .clip(CircleShape)
+                .background(Brush.verticalGradient(listOf(top, bottom)))
+                .border(
+                    width = ThemeTokens.settingsBgSwatchBorderDp,
+                    color = if (selected) {
+                        palette.accent
+                    } else {
+                        palette.onSurface.copy(alpha = ThemeTokens.settingsBgBorderAlpha)
+                    },
+                    shape = CircleShape,
+                )
+                .clickable(onClick = onClick)
+                .semantics {
+                    contentDescription = cdText
                 },
-                shape = CircleShape,
-            )
-            .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = cdText
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) {
-            Icon(
-                imageVector = Icons.Filled.Check,
-                contentDescription = null,
-                tint = choice.foreground(top, bottom, Color.Black),
-                modifier = Modifier.size(ThemeTokens.settingsBgCheckDp),
-            )
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = choice.foreground(top, bottom, Color.Black),
+                    modifier = Modifier.size(ThemeTokens.settingsBgCheckDp),
+                )
+            }
         }
+        Spacer(Modifier.height(ThemeTokens.settingsBgSwatchLabelGapDp))
+        Text(
+            text = cdText,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

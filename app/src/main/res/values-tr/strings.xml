@@ -38,6 +38,7 @@
         <item quantity="one">%1$d karo içe aktarıldı</item>
         <item quantity="other">%1$d karo içe aktarıldı</item>
     </plurals>
+    <string name="settings_backup_import_pre_eq">Bu dosya ekvalayzordan önceki — karolarda ekvalayzer ayarı yok</string>
     <string name="settings_backup_confirm">Mevcut karolar ve ayarlar değiştirilecek</string>
     <string name="settings_backup_confirm_replace">Değiştir</string>
     <string name="settings_backup_confirm_cancel">İptal</string>
@@ -83,6 +84,11 @@
     <string name="editor_waveform_start_plus">Başlangıç +0.1 s</string>
     <string name="editor_waveform_end_minus">Bitiş −0.1 s</string>
     <string name="editor_waveform_end_plus">Bitiş +0.1 s</string>
+    <!-- UX12 §1: the «^» buttons jump a boundary to the playback position. -->
+    <string name="editor_waveform_start_set">Başlangıcı oynatma konumuna ayarla</string>
+    <string name="editor_waveform_end_set">Bitişi oynatma konumuna ayarla</string>
+    <!-- UX12 §2: EQ slider contentDescription — band label and the value in dB. -->
+    <string name="editor_eq_band">%1$s ekvalayzer bandı: %2$.1f dB</string>
     <string name="editor_waveform_unavailable">Dalga formu kullanılamıyor</string>
     <string name="editor_waveform_handle_start">Başlangıç tutamacı</string>
     <string name="editor_waveform_handle_end">Bitiş tutamacı</string>
