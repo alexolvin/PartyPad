@@ -6,6 +6,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
+import io.github.alexolvin.partypad.audio.LiveGainSink
 import io.github.alexolvin.partypad.audio.TileGainProcessor
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
@@ -23,7 +24,14 @@ import java.util.concurrent.atomic.AtomicInteger
 class DebugRenderersFactory(
     context: Context,
     private val gainDbX10: Int,
-) : DefaultRenderersFactory(context) {
+) : DefaultRenderersFactory(context), LiveGainSink {
+
+    /** UX7 §4.6: the processor installed in the sink — the engine retargets it live. */
+    val gainProcessor = TileGainProcessor(gainDbX10)
+
+    override fun setGainDbX10(gainDbX10: Int) = gainProcessor.setGainDbX10(gainDbX10)
+
+    override val liveGainDbX10: Int get() = gainProcessor.liveGainDbX10
 
     override fun buildAudioSink(
         context: Context,
@@ -41,9 +49,9 @@ class DebugRenderersFactory(
         val sink = TeeAudioProcessor.WavFileAudioBufferSink(prefix)
         DebugEventLog.pcmCapture(prefix)
         // Gain first, tee second: the captured WAV contains the tile-trimmed
-        // signal (UX3 §1.3); with gain 0 the gain processor bypasses itself
-        // and the capture stays byte-identical to the decode (T-TP-4).
-        val gain: AudioProcessor = TileGainProcessor(gainDbX10)
+        // signal (UX3 §1.3); with gain 0 the gain processor copies byte-for-byte
+        // (UX7 §4) and the capture stays identical to the decode (T-TP-4).
+        val gain: AudioProcessor = gainProcessor
         val tee: AudioProcessor = TeeAudioProcessor(sink)
         return DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(floatOutputEnabled)

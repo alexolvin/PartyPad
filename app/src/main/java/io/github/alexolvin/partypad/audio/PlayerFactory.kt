@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.mp3.Mp3Extractor
@@ -32,8 +33,15 @@ object PlayerFactory {
     /**
      * @param gainDbX10 the tapped tile's volume trim (UX3 §1.3), handed to the
      *  tile-gain processor before `prepare()` so it is visible in `onConfigure`.
+     * @param onRenderers UX7 §4.6: invoked with the chosen renderers factory
+     *  before `build()` — the engine captures its [LiveGainSink] so the gain of
+     *  a RUNNING clip can be retargeted live without rebuilding the player.
      */
-    fun create(context: Context, gainDbX10: Int = Tunables.gainDefaultDbX10): ExoPlayer {
+    fun create(
+        context: Context,
+        gainDbX10: Int = Tunables.gainDefaultDbX10,
+        onRenderers: ((RenderersFactory) -> Unit)? = null,
+    ): ExoPlayer {
         val attributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -55,6 +63,7 @@ object PlayerFactory {
         // release falls back to the tile-gain-only factory (UX3 §1.3).
         val renderers = RenderersFactoryProvider.factoryFor?.invoke(context, gainDbX10)
             ?: TileRenderersFactory(context, gainDbX10)
+        onRenderers?.invoke(renderers)
         builder.setRenderersFactory(renderers)
         return builder.build()
     }

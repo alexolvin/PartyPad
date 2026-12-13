@@ -277,6 +277,28 @@ class PlaybackEngine(
     /** Monotonic per-process player id, so debug logs from the pool players are unambiguous. */
     private var playerSeq = 0
 
+    /**
+     * UX7 §4.6: the [LiveGainSink] of the ACTIVE player's renderers factory
+     * (captured via [PlayerFactory.create]'s `onRenderers` hook); null while no
+     * player is alive. Set before `prepare()`, cleared on release.
+     */
+    private var liveGainSink: LiveGainSink? = null
+
+    /**
+     * UX8 §2: the player whose renderers factory owns [liveGainSink]. The sink
+     * slot is single and every [startActive] overwrites it, so a displaced
+     * player's release (the grid fade completing after the preview started)
+     * must NOT null it — that is what silenced the editor's volume slider
+     * (owner scenario). [stopAndRelease] nulls the sink only for its owner.
+     */
+    private var liveGainSinkOwner: ExoPlayer? = null
+
+    /** UX8 §2 Phase 1: sink identity for the log. Each renderers factory owns
+     *  exactly one TileGainProcessor (per-instance val), so the factory id
+     *  identifies the processor that receives the PCM buffers. */
+    private fun sinkDesc(s: LiveGainSink?): String =
+        s?.let { "id${System.identityHashCode(it)}/${it.javaClass.simpleName}" } ?: "null"
+
     var onOpenEditor: ((Tile) -> Unit)? = null
     var onError: ((String) -> Unit)? = null
 
@@ -315,7 +337,16 @@ class PlaybackEngine(
 
     /** Stop the preview without a fade (editor destroy — U2). */
     fun stopPreview() {
-        val active = currentTile ?: return
+        val active = currentTile
+        if (active == null) {
+            Diagnostics.log("ux8 stopPreview: no active clip")
+            return
+        }
+        Diagnostics.log(
+            "ux8 stopPreview: active=${active.id} preview=${active.id == PREVIEW_TILE_ID}" +
+                " player=id${currentPlayer?.let { System.identityHashCode(it) } ?: "null"}" +
+                " sink=${sinkDesc(liveGainSink)}",
+        )
         if (active.id != PREVIEW_TILE_ID) return
         // DS3 §2.1: LONG_TAP no longer stops (it opens the editor in every
         // state), so the editor's «Стоп» releases the preview player the same
@@ -329,6 +360,76 @@ class PlaybackEngine(
         currentState = PlaybackState.IDLE
         observer.onState(active.id, from.name, PlaybackState.IDLE.name)
         maybeReleaseFocus()
+    }
+
+    /**
+     * UX8 §2 (owner scenario step 3): the editor's «Стоп» stops ANY sound
+     * that is playing right now — a clip started from the grid included. Both
+     * the active and the fading slots are released, the machine returns to
+     * IDLE and the grid badge clears with the uiState reset. [stopPreview]
+     * stays preview-only for [EditorActivity.onDestroy] and [startPreview]
+     * (the Play path keeps the U2-8 crossfade: the displaced tile fades into
+     * the preview instead of being cut).
+     */
+    fun stopActiveSound() {
+        val active = currentTile
+        val fading = fadingTile
+        if (active == null && fading == null) {
+            Diagnostics.log("ux8 stopActiveSound: no active clip")
+            return
+        }
+        Diagnostics.log(
+            "ux8 stopActiveSound: active=${active?.id}" +
+                " preview=${active?.id == PREVIEW_TILE_ID} fading=${fading?.id}" +
+                " player=id${currentPlayer?.let { System.identityHashCode(it) } ?: "null"}" +
+                " sink=${sinkDesc(liveGainSink)}",
+        )
+        val from = currentState
+        fadeController?.cancel()
+        fadeController = null
+        rampInController?.cancel()
+        rampInController = null
+        // The fading slot first: its player is never the sink owner (the owner
+        // is the current player), so the sink survives until the active slot
+        // release below nulls it.
+        stopAndRelease(fadingPlayer)
+        stopAndRelease(currentPlayer)
+        active?.let { observer.onState(it.id, from.name, PlaybackState.IDLE.name) }
+        fading?.let { observer.onState(it.id, fadingState.name, PlaybackState.IDLE.name) }
+        currentTile = null
+        currentPlayer = null
+        currentState = PlaybackState.IDLE
+        fadingTile = null
+        fadingPlayer = null
+        fadingState = PlaybackState.IDLE
+        maybeReleaseFocus()
+    }
+
+    /**
+     * UX8 §2 (owner scenario): retarget the live gain of the sound playing
+     * right now, no matter where it started — the editor preview (always built
+     * from the editor's draft) or the same tile's own grid clip. Returns false
+     * when a DIFFERENT tile's clip plays or nothing plays; then the slider
+     * only edits the draft and the next player starts with it.
+     */
+    fun retargetLiveGain(tileId: String, gainDbX10: Int): Boolean {
+        if (currentTile?.id != PREVIEW_TILE_ID && currentTile?.id != tileId) {
+            return false
+        }
+        val sink = liveGainSink
+        if (sink == null) {
+            Diagnostics.log(
+                "ux8 retargetLiveGain: tile=$tileId gain=$gainDbX10 sink=null" +
+                    " active=${currentTile?.id} -> no-op",
+            )
+            return false
+        }
+        sink.setGainDbX10(gainDbX10)
+        Diagnostics.log(
+            "ux8 retargetLiveGain: tile=$tileId gain=$gainDbX10" +
+                " sink=${sinkDesc(sink)} processorTarget=${sink.liveGainDbX10}",
+        )
+        return true
     }
 
     /** The currently-active pool player (null when idle); read-only view for instrumented tests. */
@@ -493,10 +594,25 @@ class PlaybackEngine(
         rampInController?.cancel()
         rampInController = null
         stopAndRelease(currentPlayer)
-        val player = PlayerFactory.create(context, tile.gainDbX10)
+        // UX7 §4: clamp the stored gain into the −5…+10 dB range (belt-and-
+        // braces next to the read-time clamp in TileMappers); UX7 §4.6: capture
+        // the factory's gain sink so the editor can retarget it mid-play.
+        val player = PlayerFactory.create(
+            context,
+            tile.gainDbX10.coerceIn(Tunables.gainMinDbX10, Tunables.gainMaxDbX10),
+            onRenderers = { liveGainSink = it as? LiveGainSink },
+        )
+        // UX8 §2: onRenderers ran synchronously inside create(), so the sink
+        // captured above belongs to THIS player — record the ownership before
+        // any release can observe it (stopAndRelease nulls the sink per owner).
+        liveGainSinkOwner = player
         player.addListener(playerListener(tile, player))
         playerSeq += 1
         playerDebugHook?.invoke(player, "p$playerSeq")
+        Diagnostics.log(
+            "ux8 startActive: tile=${tile.id} player=id${System.identityHashCode(player)}" +
+                " sink=${sinkDesc(liveGainSink)}",
+        )
         val item = MediaItem.Builder()
             .setUri(tile.audioUri)
             .apply {
@@ -562,6 +678,10 @@ class PlaybackEngine(
      */
     private fun beginFade(tile: Tile, player: ExoPlayer?, shortened: Boolean = false) {
         if (player == null) return
+        Diagnostics.log(
+            "ux8 beginFade: tile=${tile.id} player=id${System.identityHashCode(player)}" +
+                " currentBefore=${currentTile?.id}",
+        )
         stopFading()
         val ramp = rampInController
         ramp?.cancel()
@@ -600,6 +720,11 @@ class PlaybackEngine(
             return
         }
         observer.onFadeEnd(SystemClock.elapsedRealtimeNanos())
+        Diagnostics.log(
+            "ux8 onFadeComplete: fading=${fadingTile?.id} current=${currentTile?.id}" +
+                " player=id${currentPlayer?.let { System.identityHashCode(it) } ?: "null"}" +
+                " sink=${sinkDesc(liveGainSink)}",
+        )
         fadingTile?.let { tile -> process(PlaybackEvent.FADE_COMPLETED, tile) }
         stopAndRelease(fadingPlayer)
         fadingTile = null
@@ -620,8 +745,23 @@ class PlaybackEngine(
 
     private fun stopAndRelease(player: ExoPlayer?) {
         // release() detaches the per-player listener; no explicit removeListener needed.
+        val sinkBefore = liveGainSink
         player?.stop()
         player?.release()
+        // UX8 §2 (owner scenario): null the sink only when the released player
+        // owns it. A displaced player (the grid clip fading out after the
+        // preview started) must not kill the CURRENT player's live gain —
+        // its factory's sink was already replaced by the fresh startActive.
+        if (player != null && player === liveGainSinkOwner) {
+            liveGainSink = null
+            liveGainSinkOwner = null
+        }
+        Diagnostics.log(
+            "ux8 stopAndRelease: player=id${player?.let { System.identityHashCode(it) } ?: "null"}" +
+                " isCurrent=${player != null && player === currentPlayer}" +
+                " sinkBefore=${sinkDesc(sinkBefore)}" +
+                " sinkAfter=${sinkDesc(liveGainSink)}",
+        )
     }
 
     /** Per-player listener: feeds the machine playout-start / focus / clip-ended events (4.3). */

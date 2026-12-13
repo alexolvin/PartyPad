@@ -27,11 +27,19 @@ android {
         applicationId = "io.github.alexolvin.partypad"
         minSdk = 29
         targetSdk = 36
-        // Version scheme (Tesla-style): <year>.<major>.<minor>.<patch>.
-        // First release 2026: 2026.1.0; patch release 2026.1.1.
-        // versionCode = year*10000 + major*100 + minor*10 + patch.
-        versionCode = 20260101
-        versionName = "2026.1.1"
+        // Version scheme (Tesla-style): <year>.<major>.<minor>.<patch (if any)>.
+        // First release 2026: 2026.1.0; second release 2026.1.1; UX11 import-open fix: 2026.1.2.
+        // versionCode = year*10000 + major*100 + minor (major < 100,
+        // minor < 100; minor resets each year per GITHUB_PUBLICATION_STANDARD).
+        // The formula covers 3-part versions only; a 4th component (patch) has
+        // no slot yet — the build fails instead of silently colliding.
+        val ppVersionName = "2026.1.2"
+        val ppVersionParts = ppVersionName.split(".").map { it.toInt() }
+        require(ppVersionParts.size == 3) {
+            "versionCode formula supports <year>.<major>.<minor> only; got $ppVersionName"
+        }
+        versionCode = ppVersionParts[0] * 10000 + ppVersionParts[1] * 100 + ppVersionParts[2]
+        versionName = ppVersionName
 
         testInstrumentationRunner = "io.github.alexolvin.partypad.PartyPadTestRunner"
         // clearPackageData=false (P1): T-P1-7 needs the persistent app DB to survive
@@ -95,11 +103,15 @@ android {
             java.srcDir("src/diag/java")
             kotlin.srcDir("src/diag/java")
             res.srcDir("src/diag/res")
+            // UX8 §1: the demo photos live in the shared diag assets so the
+            // preview build can seed them too (fixtures stay debug-only).
+            assets.srcDir("src/diag/assets")
         }
         getByName("preview") {
             java.srcDir("src/diag/java")
             kotlin.srcDir("src/diag/java")
             res.srcDir("src/diag/res")
+            assets.srcDir("src/diag/assets")
         }
     }
 
@@ -146,6 +158,13 @@ android {
         checkReleaseBuilds = true
         baseline = file("lint-baseline.xml")
         targetSdk = 36
+    }
+
+    // UX10: Robolectric unit tests read the merged variant assets (fixtures/).
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
     }
 }
 
@@ -216,6 +235,10 @@ dependencies {
     // Unit tests
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // UX10: the import regression suite runs on the host JVM (Robolectric);
+    // instrumented runs are not required for UX10.
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 
     // Instrumented tests
     androidTestImplementation(libs.androidx.test.core)

@@ -67,6 +67,36 @@ object ThemeTokens {
          *  (outlineVariant) of the sample's visual language. */
         val surfaceContainer: Color,
         val outlineVariant: Color,
+        /**
+         * ICON1 §3.1/§3.2: the editor's five screen bands and the element
+         * fills measured from the owner's mockup (dark: bands #0F0F19 /
+         * #161825, cells, cards, track field, slider). The light palette
+         * keeps the same relations (A/C/E lighter than B/D); every text pair
+         * on these fills stays ≥ 4.5:1 (table in the ICON1 report).
+         */
+        val editorBandTop: Color,
+        val editorBandMid: Color,
+        val editorGlow: Color,
+        val editorDivider: Color,
+        val editorCellFill: Color,
+        val editorCellOutline: Color,
+        val editorCellSelectedFill: Color,
+        val editorPreviewTop: Color,
+        val editorPreviewBottom: Color,
+        val editorPreviewOutline: Color,
+        val editorTrackFieldFill: Color,
+        val editorPickFill: Color,
+        val editorPickInk: Color,
+        val editorBoundaryOutline: Color,
+        val editorCardFill: Color,
+        val editorCardOutline: Color,
+        val editorSliderInactive: Color,
+        val editorSliderThumb: Color,
+        val editorSliderValueInk: Color,
+        /** ICON1b §4: the check tint pinned per theme — the dark palette sets
+         *  white (mockup); null falls back to the luminance rule of
+         *  [editorCheckTint] (light palette keeps its DS3 behaviour). */
+        val editorColorCheckInk: Color? = null,
     /** Track-field text (DS3 §3.4: the light theme gets a light field
      *  with dark text, contrast ≥ 4.5:1). */
     val fieldText: Color,
@@ -108,14 +138,16 @@ object ThemeTokens {
         error = Color(0xFFF2B8B5),
         placeholderIcon = Color(0xFF9E9E9E),
         placeholderText = Color(0xFFBDBDBD),
-        frameBlue = Color(0xFF4FC3F7),
-        framePink = Color(0xFFF48FB1),
-        frameOrange = Color(0xFFFFB74D),
-        frameGrey = Color(0xFF9E9E9E),
-        frameViolet = Color(0xFFB39DDB),
-        frameTeal = Color(0xFF4DB6AC),
-        frameGreen = Color(0xFF81C784),
-        frameRed = Color(0xFFEF9A9A),
+        // ICON1b §4: saturated mockup values (tale-setting.jpg) — the DS3
+        // pastels are gone; the owner fixes these colours, no shift.
+        frameBlue = Color(0xFF1573E4),
+        framePink = Color(0xFFD121AA),
+        frameOrange = Color(0xFFF47E00),
+        frameGrey = Color(0xFF58596B),
+        frameViolet = Color(0xFF7131DD),
+        frameTeal = Color(0xFF009589),
+        frameGreen = Color(0xFF3EA843),
+        frameRed = Color(0xFFF64A4A),
         accent = Color(0xFF9D7BFF),
         accentOn = Color(0xFF1A1633),
         screenBgTop = Color(0xFF1A1633),
@@ -123,6 +155,26 @@ object ThemeTokens {
         fieldFill = Color(0xFF2A2547),
         surfaceContainer = Color(0xFF241F3B),
         outlineVariant = Color(0xFF3E3A55),
+        editorBandTop = Color(0xFF0F0F19),
+        editorBandMid = Color(0xFF161825),
+        editorGlow = Color(0xFF1C163A),
+        editorDivider = Color(0xFF1F232F),
+        editorCellFill = Color(0xFF141623),
+        editorCellOutline = Color(0xFF302F3F),
+        editorCellSelectedFill = Color(0xFF2D3073),
+        editorPreviewTop = Color(0xFF35384B),
+        editorPreviewBottom = Color(0xFF11111B),
+        editorPreviewOutline = Color(0xFF36394A),
+        editorTrackFieldFill = Color(0xFF1F2130),
+        editorPickFill = Color(0xFF6162EE),
+        editorPickInk = Color.White,
+        editorBoundaryOutline = Color(0xFF2D303F),
+        editorCardFill = Color(0xFF141623),
+        editorCardOutline = Color(0xFF2D2F3E),
+        editorSliderInactive = Color(0xFF2F3044),
+        editorSliderThumb = Color(0xFF151724),
+        editorSliderValueInk = Color(0xFFECEAF2),
+        editorColorCheckInk = Color.White,
         fieldText = Color.White,
         playingButtonFill = Color(0xFF45424E),
     ).let { it.copy(licenseBadgeContainer = it.onPrimary, licenseBadgeContent = it.primary) }
@@ -154,6 +206,28 @@ object ThemeTokens {
         fieldFill = Color(0xFFECE6F0),
         surfaceContainer = Color(0xFFEFEEF3),
         outlineVariant = Color(0xFFCAC4D0),
+        // ICON1 §3.4: same band relations as the dark theme — A/C/E lighter
+        // (#FAF9FC), B/D a tone darker (#EFEDF5); the thumb stays dark in
+        // both themes so its light value text keeps ≥ 4.5:1 everywhere.
+        editorBandTop = Color(0xFFFAF9FC),
+        editorBandMid = Color(0xFFEFEDF5),
+        editorGlow = Color(0xFFE7E1F6),
+        editorDivider = Color(0xFFD9D6E3),
+        editorCellFill = Color.White,
+        editorCellOutline = Color(0xFFD9D6E3),
+        editorCellSelectedFill = Color(0xFFDCD6F7),
+        editorPreviewTop = Color.White,
+        editorPreviewBottom = Color(0xFFECEAF2),
+        editorPreviewOutline = Color(0xFFD9D6E3),
+        editorTrackFieldFill = Color(0xFFE9E6F0),
+        editorPickFill = Color(0xFF6A3DE8),
+        editorPickInk = Color.White,
+        editorBoundaryOutline = Color(0xFFD9D6E3),
+        editorCardFill = Color.White,
+        editorCardOutline = Color(0xFFD9D6E3),
+        editorSliderInactive = Color(0xFFD9D6E3),
+        editorSliderThumb = Color(0xFF151724),
+        editorSliderValueInk = Color(0xFFECEAF2),
         fieldText = Color(0xFF1D1B20),
         playingButtonFill = Color.Black.copy(alpha = 0.45f),
     ).let { it.copy(licenseBadgeContainer = it.primary, licenseBadgeContent = it.onPrimary) }
@@ -197,10 +271,14 @@ object ThemeTokens {
     val positionBadgePadDp = 4.dp
 
     // --- Name scrim over the photo bottom (DS1 §1.5) ------------------------
-    // Transparent → black 60% over the bottom 40% of the tile height.
+    // Transparent → black over the bottom 40% of the tile height; the ramp
+    // reaches 70% by mid-scrim so the name row sits in ≥ 4.5:1 over a bright
+    // photo (ICON1b §1: the old linear 0 → 60% ramp measured 2.67:1).
     /** Fraction of the tile height the scrim covers (DS1 §1.5). */
     val nameScrimFraction = 0.4f
-    val nameGradientAlpha: Float = 0.6f
+    val nameScrimMidAlpha: Float = 0.7f
+    val nameScrimMidStop: Float = 0.45f
+    val nameGradientAlpha: Float = 0.88f
 
     // --- DS1 tile caption / playing overlay (§1.5, §1.6) --------------------
     /** Caption inset from the tile edges (DS1 §1.5: «отступы 12 dp»). */
@@ -272,15 +350,15 @@ object ThemeTokens {
     val editorColorCheckIconScale = 0.6f
     /** Corner radius of the track field and the Browse button (DS1 §2.5). */
     val editorFieldCornerDp = 12.dp
-    /** Height of the track-name field and the Browse button (DS2 §3.4: 44 dp). */
-    val editorTrackFieldHeightDp = 44.dp
+    /** Height of the track-name field and the Browse button (DS5 §2.4: 56 dp). */
+    val editorTrackFieldHeightDp = 56.dp
     /** Track-name text size inside the field (DS2 §3.4: 16 sp). */
     val editorFieldTextSp = 16.sp
-    /** Hairline between editor sections (DS1 §2.4). */
+    /** ICON1 §3.1: the 1 dp divider line between the screen bands. */
     val editorDividerHeightDp = 1.dp
-    /** Height of the boundary nudge buttons (DS2 §3.6: 48 dp); the width is
-     *  the half-width pair term below. */
-    val editorNudgeButtonHeightDp = 48.dp
+    /** Height of the four boundary nudge buttons (UX8 §3: 56 dp, matching the
+     *  Browse button; DS5 §2.6 originally specified 64 dp). */
+    val editorNudgeButtonHeightDp = 56.dp
     /** Gap inside a boundary pair and between the two pairs (DS2 §3.6: 8 dp). */
     val editorNudgePairGapDp = 8.dp
     /** Height of the five playback buttons in one row (DS2 §3.8: 56 dp). */
@@ -324,11 +402,23 @@ object ThemeTokens {
     // --- Editor position scheme (DS2 §3.2) -----------------------------------
     /** Thin outline of a scheme cell. */
     val editorMiniMapBorderDp = 1.dp
-    /** Fill of the current scheme cell: onSurface at this alpha — a dark
-     *  tint on the light theme, a light one on the dark (§3.2). */
-    val editorSchemeCurrentAlpha = 0.25f
     /** Size of the position number centred in a scheme cell. */
     val editorSchemeNumberSp = 12.sp
+
+    // --- DS5 §2 tile-settings layout -----------------------------------------
+    /** Corner of the preview card around the tile (DS5 §2.2: 20 dp). */
+    val editorPreviewCardCornerDp = 20.dp
+    /** Gap between the separate position/color cells (DS5 §2.2: 6 dp). */
+    val editorCellGridGapDp = 6.dp
+    /** Corner of a separate position button (DS5 §2.2: 8 dp). */
+    val editorPositionCornerDp = 8.dp
+    /** Corner of a color square (DS5 §2.2: 12 dp). */
+    val editorColorCornerDp = 12.dp
+    /** Light outline of the selected color square (DS5 §2.2). */
+    val editorColorSelectedOutline: Color = Color(0xE6FFFFFF)
+    /** Height of the single outlined playback card (UX8 §3: 56 dp, matching the
+     *  Browse button; DS5 §2.7 originally specified 72 dp). */
+    val editorPlaybackCardHeightDp = 56.dp
 
     // --- Position number badge (3.1) ---------------------------------------
     val badgeBackground: Color = Color(0xCC000000)
@@ -454,13 +544,9 @@ object ThemeTokens {
     val waveformHeightDp = 96.dp
     /** Stroke of the envelope lines (U2). */
     val waveformEnvelopeStrokeDp = 1.dp
-    /** Stroke of the clip-bound bracket markers (DS1 §2.6; DS3 §3.5:
-     *  the visible line is 3× wider). */
+    /** Stroke of the clip-bound markers — solid vertical strips over the
+     *  full wave height, straight ends, no serifs (ICON1b §5a). */
     val waveformHandleWidthDp = 9.dp
-    /** Horizontal half-length of the bracket serifs on top and bottom
-     *  (DS1 §2.6; DS3 §3.5: scales with the 3× line width, same 2:1
-     *  serif:line ratio). */
-    val waveformBracketSerifDp = 18.dp
     /** Buttons in one «‹ ›» nudge pair (DS1 §2.6); each is [editorNudgeButtonDp]. */
     val editorNudgeButtonsPerGroup = 2
     /** Stroke of the playhead line (U2). */
@@ -559,22 +645,29 @@ object ThemeTokens {
     val editorTightGapDp = 8.dp
     /** §3.1: the preview width reserves the tight gap on both sides. */
     val editorTightGapCount = 2
-    /** §3.2/§3.3: the shared-border tables — rounding on the outer contour
-     *  only. */
-    val editorTableCornerDp = 4.dp
-    /** §3.2/§3.3: the shared 1 dp grid lines inside the tables. */
-    val editorTableLineDp = 1.dp
-    /** §3.6: the regulator track — 40 dp high, rounded 20 dp ends. */
-    val editorRegulatorTrackHeightDp = 40.dp
-    val editorRegulatorTrackCornerDp = 20.dp
-    /** §3.6: the thumb pill — 56×36 dp, carries the value text. */
-    val editorRegulatorThumbWidthDp = 56.dp
-    val editorRegulatorThumbHeightDp = 36.dp
-    val editorRegulatorThumbCornerDp = 18.dp
+    /** ICON1 §3.1: fraction of the band width the top glow spreads over. */
+    val editorGlowRadiusFraction = 0.45f
+    /** ICON1 §3.3: the regulator track — 37 dp high rounded rectangle. */
+    val editorRegulatorTrackHeightDp = 37.dp
+    /** ICON1 §3.3: track corner — a rounded rectangle, not a pill (≤ 8 dp). */
+    val editorRegulatorTrackCornerDp = 6.dp
+    /** ICON1b §2: the thumb width = the widest value text of this regulator
+     *  (measured at composition) + [editorRegulatorThumbPadDp] on each side;
+     *  one width for all positions, so the thumb never jumps. */
+    val editorRegulatorThumbPadDp = 8.dp
+    /** ICON1b §2: the pad is present on both sides of the text. */
+    val editorRegulatorThumbPadSides = 2
+    /** ICON1 §3.3: thumb height = track height − 2 × the inset. */
+    val editorRegulatorThumbHeightDp = 27.dp
+    val editorRegulatorThumbCornerDp = 5.dp
+    /** ICON1 §3.3: gap between the thumb edge and the track edge at the
+     *  extremes — the thumb never leaves the track, so a narrow accent
+     *  strip stays visible at min and max. */
+    val editorRegulatorThumbInsetDp = 5.dp
+    /** ICON1 §3.3: the inset is present on both track ends (left + right). */
+    val editorRegulatorInsetSides = 2
     /** §3.6: the value text inside the thumb. */
     val editorRegulatorValueSp = 14.sp
-    /** §3.6: the inactive track portion — the accent at this alpha. */
-    val editorRegulatorInactiveAlpha = 0.25f
     /** §3.6: gap between the regulator label and its track. */
     val editorRegulatorLabelGapDp = 4.dp
 
@@ -582,7 +675,9 @@ object ThemeTokens {
      * DS3 §3.3: the colour-cell check tint — white on dark fills, dark on
      * light ones, chosen by luminance so the check keeps ≥ 3:1 contrast
      * against every DS2 palette colour in both themes (the crossover sits
-     * where both sides already exceed 3:1).
+     * where both sides already exceed 3:1). ICON1b §4: the dark palette no
+     * longer uses this rule — [ThemePalette.editorColorCheckInk] pins white
+     * (mockup); the luminance rule stays for the light palette only.
      */
     fun editorCheckTint(fill: Color): Color {
         fun lin(v: Float): Float =

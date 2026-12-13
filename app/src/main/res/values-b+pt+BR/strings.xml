@@ -47,7 +47,11 @@
     <string name="settings_backup_error_invalid">Este arquivo não é um backup do PartyPad</string>
     <string name="settings_backup_error_newer">Arquivo criado por uma versão mais nova do PartyPad</string>
     <string name="settings_backup_error_too_large">O arquivo é muito grande</string>
+    <string name="settings_backup_error_no_access">Sem acesso ao arquivo — selecione-o novamente</string>
+    <string name="settings_backup_error_not_found">Arquivo não encontrado: ele pode ter sido movido ou excluído</string>
+    <string name="settings_backup_error_no_space">Espaço insuficiente para gravar o arquivo</string>
     <string name="settings_backup_error_io">Falha ao ler ou gravar arquivos</string>
+    <string name="settings_backup_grant_access">Conceder acesso a todos os arquivos</string>
     <string name="no_track">sem faixa</string>
     <string name="unavailable">indisponível</string>
     <string name="track_unavailable_toast">Faixa indisponível — abra o editor</string>
@@ -82,8 +86,6 @@
     <string name="editor_waveform_start_plus">Início +0.1 s</string>
     <string name="editor_waveform_end_minus">Fim −0.1 s</string>
     <string name="editor_waveform_end_plus">Fim +0.1 s</string>
-    <string name="editor_waveform_group_start">Início</string>
-    <string name="editor_waveform_group_end">Fim</string>
     <string name="editor_waveform_unavailable">Forma de onda indisponível</string>
     <string name="editor_waveform_handle_start">Alça de início</string>
     <string name="editor_waveform_handle_end">Alça de fim</string>
@@ -92,8 +94,8 @@
     <string name="editor_fade_out">Fade de saída</string>
     <string name="editor_volume">Volume</string>
     <string name="editor_fade_value">%1$.1f s</string>
-    <string name="editor_gain_value">%1$+.1f dB</string>
-    <string name="editor_gain_value_zero">0 dB</string>
+    <string name="editor_gain_value">%1$+.1f</string>
+    <string name="editor_gain_value_zero">0</string>
     <string name="main_title">Party Pad</string>
     <string name="tile_stop_button">Parar</string>
     <string name="editor_browse">Procurar</string>

@@ -49,7 +49,11 @@
     <string name="settings_backup_error_invalid">This file is not a PartyPad backup</string>
     <string name="settings_backup_error_newer">File was created by a newer version of PartyPad</string>
     <string name="settings_backup_error_too_large">Archive is too large</string>
+    <string name="settings_backup_error_no_access">No access to the file — pick it again to refresh the permission</string>
+    <string name="settings_backup_error_not_found">File not found — it may have been moved or deleted</string>
+    <string name="settings_backup_error_no_space">Not enough space to write the file</string>
     <string name="settings_backup_error_io">Failed to read or write files</string>
+    <string name="settings_backup_grant_access">Grant access to all files</string>
 
     <!-- Tile badges (3.2) -->
     <string name="no_track">No track</string>
@@ -95,8 +99,6 @@
     <string name="editor_waveform_end_minus">End −0.1 s</string>
     <string name="editor_waveform_end_plus">End +0.1 s</string>
     <!-- DS2 §3.7: boundary pair labels with the time under each pair -->
-    <string name="editor_waveform_group_start">Start</string>
-    <string name="editor_waveform_group_end">End</string>
     <string name="editor_waveform_unavailable">Waveform unavailable</string>
     <string name="editor_waveform_handle_start">Start handle</string>
     <string name="editor_waveform_handle_end">End handle</string>
@@ -107,8 +109,8 @@
     <string name="editor_fade_out">Fade out</string>
     <string name="editor_volume">Volume</string>
     <string name="editor_fade_value">%1$.1f s</string>
-    <string name="editor_gain_value">%1$+.1f dB</string>
-    <string name="editor_gain_value_zero">0 dB</string>
+    <string name="editor_gain_value">%1$+.1f</string>
+    <string name="editor_gain_value_zero">0</string>
     <string name="main_title">Party Pad</string>
     <string name="tile_stop_button">Stop</string>
     <string name="editor_browse">Browse</string>

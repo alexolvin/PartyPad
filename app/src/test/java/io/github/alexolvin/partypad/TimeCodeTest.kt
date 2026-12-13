@@ -128,9 +128,68 @@ class TimeCodeTest {
     }
 
     @Test
+    fun formatTenths_values() {
+        // ICON1 §2: boundary labels are M:SS.d — the tenths digit is never dropped
+        assertEquals("0:00.0", TimeCode(0).formatTenths())
+        assertEquals("0:00.1", TimeCode(100).formatTenths())
+        assertEquals("0:20.0", TimeCode(20000).formatTenths())
+        assertEquals("1:05.0", TimeCode(65000).formatTenths())
+        assertEquals("1:25.6", TimeCode(85600).formatTenths())
+        assertEquals("599:59.9", TimeCode(35999900).formatTenths())
+    }
+
+    @Test
     fun parseFormat_roundTrip_multiplesOfTenth() {
         for (ms in listOf(0L, 100L, 900L, 60000L, 65500L, 150000L, 754500L, 35999900L)) {
             assertEquals("round-trip $ms", TimeCode(ms), TimeCode.parse(TimeCode(ms).format()))
         }
+    }
+
+    @Test
+    fun quantizedMs_truncatesToTheDisplayedTenth() {
+        // UX7 §2: quantizedMs() is exactly what formatTenths() displays.
+        assertEquals(0L, TimeCode(0).quantizedMs())
+        assertEquals(100L, TimeCode(199).quantizedMs())
+        assertEquals(20000L, TimeCode(20099).quantizedMs())
+        assertEquals(65500L, TimeCode(65599).quantizedMs())
+        assertEquals(85600L, TimeCode(85649).quantizedMs())
+    }
+
+    @Test
+    fun duration_label_equals_difference_of_the_two_labels() {
+        // UX7 §2: the duration is computed from the quantized Start/End, so its
+        // label always equals (displayed end) − (displayed start) in tenths.
+        val start = TimeCode(12345) // displays 0:12.3
+        val end = TimeCode(87654) // displays 1:27.6
+        val dur = TimeCode(end.quantizedMs() - start.quantizedMs())
+        assertEquals("0:12.3", start.formatTenths())
+        assertEquals("1:27.6", end.formatTenths())
+        assertEquals("1:15.3", dur.formatTenths())
+        assertEquals(75300L, dur.ms)
+    }
+
+    @Test
+    fun duration_crossing_a_minute_matches_the_two_labels() {
+        // UX7 §2 task example: 1:44.7 → 2:01.1 shows 0:16.4 (the pair crosses
+        // the 2:00 minute boundary); unquantized ms would display 0:16.4 too
+        // here, but a raw difference of untruncated values can drift a tenth.
+        val start = TimeCode(104700) // 1:44.7
+        val end = TimeCode(121100) // 2:01.1
+        assertEquals("1:44.7", start.formatTenths())
+        assertEquals("2:01.1", end.formatTenths())
+        val dur = TimeCode(end.quantizedMs() - start.quantizedMs())
+        assertEquals("0:16.4", dur.formatTenths())
+        // The same rule with untruncated inputs: labels still subtract exactly.
+        val rawStart = TimeCode(104749) // still displays 1:44.7
+        val rawEnd = TimeCode(121150) // still displays 2:01.1
+        assertEquals(
+            "1:44.7",
+            rawStart.formatTenths(),
+        )
+        assertEquals("2:01.1", rawEnd.formatTenths())
+        assertEquals(
+            "0:16.4",
+            TimeCode(rawEnd.quantizedMs() - rawStart.quantizedMs()).formatTenths(),
+        )
     }
 }

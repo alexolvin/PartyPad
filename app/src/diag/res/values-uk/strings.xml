@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DS3 §2.5: debug-variant strings, all supported languages. -->
+<resources>
+    <string name="debug_orientation_title">Орієнтація</string>
+    <string name="debug_orientation_content">вміст: %1$d°</string>
+    <string name="debug_demo_seed_title">Демо-стан</string>
+    <string name="debug_demo_seed_with_photos">з фото</string>
+    <string name="debug_demo_seed_no_photos">без фото</string>
+</resources>

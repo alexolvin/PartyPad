@@ -93,3 +93,5 @@ evidence/owner_device/
 # --- U-L legal site: separate local git repo for alexolvin/partypad-legal,
 # --- assembled from legal/ by tools/publish/publish_legal.sh. ---
 /legal-site/
+
+app/src/diag/assets/

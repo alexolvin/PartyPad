@@ -44,7 +44,11 @@
     <string name="settings_backup_error_invalid">Bu dosya bir PartyPad yedeği değil</string>
     <string name="settings_backup_error_newer">Dosya, PartyPad\'in daha yeni bir sürümü tarafından oluşturuldu</string>
     <string name="settings_backup_error_too_large">Arşiv çok büyük</string>
+    <string name="settings_backup_error_no_access">Dosyaya erişim yok — dosyayı yeniden seçin</string>
+    <string name="settings_backup_error_not_found">Dosya bulunamadı — taşınmış veya silinmiş olabilir</string>
+    <string name="settings_backup_error_no_space">Dosyayı yazmak için yeterli alan yok</string>
     <string name="settings_backup_error_io">Dosyalar okunamadı veya yazılamadı</string>
+    <string name="settings_backup_grant_access">Tüm dosyalara erişim ver</string>
     <string name="no_track">parça yok</string>
     <string name="unavailable">kullanılamıyor</string>
     <string name="track_unavailable_toast">Parça kullanılamıyor — editörü açın</string>
@@ -79,8 +83,6 @@
     <string name="editor_waveform_start_plus">Başlangıç +0.1 s</string>
     <string name="editor_waveform_end_minus">Bitiş −0.1 s</string>
     <string name="editor_waveform_end_plus">Bitiş +0.1 s</string>
-    <string name="editor_waveform_group_start">Başlangıç</string>
-    <string name="editor_waveform_group_end">Bitiş</string>
     <string name="editor_waveform_unavailable">Dalga formu kullanılamıyor</string>
     <string name="editor_waveform_handle_start">Başlangıç tutamacı</string>
     <string name="editor_waveform_handle_end">Bitiş tutamacı</string>
@@ -89,8 +91,8 @@
     <string name="editor_fade_out">Çıkış yumuşaması</string>
     <string name="editor_volume">Ses düzeyi</string>
     <string name="editor_fade_value">%1$.1f s</string>
-    <string name="editor_gain_value">%1$+.1f dB</string>
-    <string name="editor_gain_value_zero">0 dB</string>
+    <string name="editor_gain_value">%1$+.1f</string>
+    <string name="editor_gain_value_zero">0</string>
     <string name="main_title">Party Pad</string>
     <string name="tile_stop_button">Durdur</string>
     <string name="editor_browse">Gözat</string>

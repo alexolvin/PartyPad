@@ -1,6 +1,7 @@
 package io.github.alexolvin.partypad.backup
 
 import io.github.alexolvin.partypad.config.AppBackground
+import io.github.alexolvin.partypad.config.Tunables
 import io.github.alexolvin.partypad.domain.TileColor
 import org.json.JSONArray
 import org.json.JSONObject
@@ -117,10 +118,12 @@ fun JSONObject.toManifest(): PpadManifest {
         PpadTileEntry(
             position = o.getInt("position"),
             name = o.getString("name"),
-            colorKey = if (o.has("color_key")) {
-                o.getString("color_key")
-            } else {
-                TileColor.fromLegacyGender(o.getString("gender")).key
+            // UX10: a document older than the colour map may omit both fields;
+            // the default colour then applies instead of a hard rejection.
+            colorKey = when {
+                o.has("color_key") -> o.getString("color_key")
+                o.has("gender") -> TileColor.fromLegacyGender(o.getString("gender")).key
+                else -> TileColor.GREY.key
             },
             audioDisplayName = o.optStringOrNull("audio_display_name"),
             audioDurationMs = o.optLongOrNull("audio_duration_ms"),
@@ -129,9 +132,10 @@ fun JSONObject.toManifest(): PpadManifest {
             photoScale = o.optDouble("photo_scale", 1.0).toFloat(),
             photoOffsetX = o.optDouble("photo_offset_x", 0.0).toFloat(),
             photoOffsetY = o.optDouble("photo_offset_y", 0.0).toFloat(),
-            fadeInMs = o.getInt("fade_in_ms"),
-            fadeOutMs = o.getInt("fade_out_ms"),
-            gainDbX10 = o.getInt("gain_db_x10"),
+            // UX10: pre-fade-era documents omit these; the store defaults apply.
+            fadeInMs = o.optInt("fade_in_ms", Tunables.fadeInDefaultMs),
+            fadeOutMs = o.optInt("fade_out_ms", Tunables.fadeOutDefaultMs),
+            gainDbX10 = o.optInt("gain_db_x10", Tunables.gainDefaultDbX10),
             photo = o.optStringOrNull("photo"),
             track = track?.let {
                 PpadTrackEntry(

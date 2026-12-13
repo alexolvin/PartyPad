@@ -2,6 +2,7 @@ package io.github.alexolvin.partypad.ui.editor
 
 import android.os.SystemClock
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
@@ -280,10 +279,13 @@ fun WaveformCanvas(
                 modifier = Modifier.padding(bottom = ThemeTokens.waveformOverviewGapDp),
             )
             Box(
+                // ICON1b §5a: the wave area is a plain rectangle — no corner
+                // rounding on the container, and its own square fill so the
+                // container reads as a rectangle on both themes (mockup).
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(ThemeTokens.waveformHeightDp)
-                    .clip(RoundedCornerShape(ThemeTokens.tileCornerRadiusDp))
+                    .background(palette.background)
                     .testTag("waveform_canvas"),
             ) {
             Canvas(
@@ -385,35 +387,30 @@ fun WaveformCanvas(
                     .coerceIn(0f, size.width)
                 val endX = WaveformGeometry.msToPx(vp, waveform.endMs).toFloat() * density
                     .coerceIn(0f, size.width)
-                val dim = palette.background.copy(alpha = ThemeTokens.waveformDimAlpha)
+                // ICON1b §5a: the container now carries palette.background as
+                // its fill, so the wash keys off the screen-bottom tone — a
+                // same-colour wash would vanish over the container.
+                val dim = palette.screenBgBottom.copy(alpha = ThemeTokens.waveformDimAlpha)
                 drawRect(dim, Offset(0f, 0f), Size(startX, h))
                 drawRect(dim, Offset(endX, 0f), Size(size.width - endX, h))
 
                 // The Start/End handles (UX4 §2.4: drawn identically — the
                 // «selected handle» concept is gone) and the playhead with its
                 // background-coloured halo (U1-2).
-                // DS1 §2.6: the bounds are bracket markers — a vertical line with
-                // short serifs on top and bottom, in the accent colour.
+                // ICON1b §5a: the bounds are solid vertical strips over the
+                // full wave height — no serifs, no brackets, straight ends.
                 val handleColor = palette.accent
                 val handleW = ThemeTokens.waveformHandleWidthDp.toPx()
-                val serif = ThemeTokens.waveformBracketSerifDp.toPx()
+                // ICON1b §5a: keep the visible strip at the full handle width
+                // when a boundary sits at the canvas edge (an unclamped stroke
+                // loses half its width there).
+                val handleHalf = handleW * ThemeTokens.waveformHalfDivisor
                 for (x in floatArrayOf(startX, endX)) {
+                    val hx = x.coerceIn(handleHalf, size.width - handleHalf)
                     drawLine(
                         color = handleColor,
-                        start = Offset(x, 0f),
-                        end = Offset(x, h),
-                        strokeWidth = handleW,
-                    )
-                    drawLine(
-                        color = handleColor,
-                        start = Offset(x - serif, 0f),
-                        end = Offset(x + serif, 0f),
-                        strokeWidth = handleW,
-                    )
-                    drawLine(
-                        color = handleColor,
-                        start = Offset(x - serif, h),
-                        end = Offset(x + serif, h),
+                        start = Offset(hx, 0f),
+                        end = Offset(hx, h),
                         strokeWidth = handleW,
                     )
                 }
@@ -558,10 +555,11 @@ private fun WaveformOverviewStrip(
     }
 
     Box(
+        // ICON1b §5a: the overview strip is a plain rectangle too.
         modifier = modifier
             .fillMaxWidth()
             .height(ThemeTokens.waveformOverviewHeightDp)
-            .clip(RoundedCornerShape(ThemeTokens.tileCornerRadiusDp))
+            .background(palette.background)
             .testTag("waveform_overview")
             .pointerInput(vp.widthDp, waveform.durationMs) {
                 awaitEachGesture {

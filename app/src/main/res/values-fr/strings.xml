@@ -47,7 +47,11 @@
     <string name="settings_backup_error_invalid">Ce fichier n\'est pas une sauvegarde PartyPad</string>
     <string name="settings_backup_error_newer">Fichier créé par une version plus récente de PartyPad</string>
     <string name="settings_backup_error_too_large">L\'archive est trop grande</string>
+    <string name="settings_backup_error_no_access">Accès au fichier refusé — sélectionnez-le à nouveau</string>
+    <string name="settings_backup_error_not_found">Fichier introuvable : il a peut-être été déplacé ou supprimé</string>
+    <string name="settings_backup_error_no_space">Espace insuffisant pour écrire le fichier</string>
     <string name="settings_backup_error_io">Échec de la lecture ou de l\'écriture des fichiers</string>
+    <string name="settings_backup_grant_access">Accorder l\'accès à tous les fichiers</string>
     <string name="no_track">pas de piste</string>
     <string name="unavailable">indisponible</string>
     <string name="track_unavailable_toast">Piste indisponible — ouvrez l\'éditeur</string>
@@ -82,8 +86,6 @@
     <string name="editor_waveform_start_plus">Début +0.1 s</string>
     <string name="editor_waveform_end_minus">Fin −0.1 s</string>
     <string name="editor_waveform_end_plus">Fin +0.1 s</string>
-    <string name="editor_waveform_group_start">Début</string>
-    <string name="editor_waveform_group_end">Fin</string>
     <string name="editor_waveform_unavailable">Forme d\'onde indisponible</string>
     <string name="editor_waveform_handle_start">Poignée de début</string>
     <string name="editor_waveform_handle_end">Poignée de fin</string>
@@ -92,8 +94,8 @@
     <string name="editor_fade_out">Fondu de sortie</string>
     <string name="editor_volume">Volume</string>
     <string name="editor_fade_value">%1$.1f s</string>
-    <string name="editor_gain_value">%1$+.1f dB</string>
-    <string name="editor_gain_value_zero">0 dB</string>
+    <string name="editor_gain_value">%1$+.1f</string>
+    <string name="editor_gain_value_zero">0</string>
     <string name="main_title">Party Pad</string>
     <string name="tile_stop_button">Stop</string>
     <string name="editor_browse">Parcourir</string>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DS3 §2.5: debug-variant strings, all supported languages. -->
+<resources>
+    <string name="debug_orientation_title">Ausrichtung</string>
+    <string name="debug_orientation_content">Inhalt: %1$d°</string>
+    <string name="debug_demo_seed_title">Demo-Zustand</string>
+    <string name="debug_demo_seed_with_photos">mit Fotos</string>
+    <string name="debug_demo_seed_no_photos">ohne Fotos</string>
+</resources>

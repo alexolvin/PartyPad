@@ -35,6 +35,14 @@ data class TimeCode(val ms: Long) {
             "." + tenths
     }
 
+    /**
+     * This value quantized to whole tenths of a second — exactly what
+     * [formatTenths] displays (the tenths digit truncates the remainder).
+     * UX7 §2: the clip duration is computed from the quantized Start/End, so
+     * «Конец − Начало» always equals the difference of the two displayed labels.
+     */
+    fun quantizedMs(): Long = ms - (ms % Tunables.msPerTenth)
+
     /** Format as `m:ss`, or `m:ss.d` when a non-zero tenths digit is present. */
     fun format(): String {
         val totalSeconds = ms / Tunables.msPerSecond

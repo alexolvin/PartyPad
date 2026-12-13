@@ -41,11 +41,17 @@ object Tunables {
     /** Tile volume trim (UX3 §1.3): dB in tenths, linear 10^(dB/20), hard clamp. */
     /** Tenths of dB stored per dB in `gain_db_x10` (the x10 factor itself). */
     const val gainDbX10PerDb = 10
-    // UX3 §1.3: the field range is −60…+60 in tenths of dB (= −6.0…+6.0 dB).
-    const val gainMinDbX10 = -60
-    const val gainMaxDbX10 = 60
+    // UX7 §4: the field range is −50…+100 in tenths of dB (= −5.0…+10.0 dB).
+    // Rows stored below the floor (older builds) are clamped on read
+    // ([io.github.alexolvin.partypad.data.TileMappers]); §4.4 overflow guard:
+    // the processor hard-clamps the amplified PCM at +10 dB.
+    const val gainMinDbX10 = -50
+    const val gainMaxDbX10 = 100
     const val gainStepDbX10 = 5
     const val gainDefaultDbX10 = 0
+    // UX7 §3: the zero-snap zone — ±5 tenths (= ±0.5 dB); the regulator snaps
+    // to 0 dB inside it, one haptic tick fires on entering the zone.
+    const val gainZeroZoneDbX10 = 5
     const val fadeTickMs = 16
     /**
      * Poll period (ms) of the clip-end-fade watcher thread (UX3 §1.2). The
@@ -167,6 +173,13 @@ object Tunables {
     /** Angles at which tile content is laid out with swapped width/height constraints
      *  (3.1: «измеряется с переставленными ограничениями ширины/высоты, затем поворачивается»). */
     val constraintSwapAngles = intArrayOf(90, 270)
+
+    /** UX7 §1: the pixel margin by which the cover-zoomed content layer must
+     *  exceed the tile frame at [constraintSwapAngles]. The exact max/min ratio
+     *  sits FLUSH with the short edge and rasterization antialiases that seam —
+     *  the page background bled through as a strip. ≈2 dp at 3× density; the
+     *  tile shape crops the excess (see TileCard coverScale). */
+    const val tileCoverMarginPx = 6
 
     // --- Tile name auto-fit (3.1) ------------------------------------------
     // The name font is chosen as the largest size in [min..max] that fits the

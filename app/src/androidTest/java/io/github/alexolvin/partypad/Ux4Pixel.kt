@@ -2,8 +2,12 @@ package io.github.alexolvin.partypad
 
 import android.app.Activity
 import android.graphics.Bitmap
-import android.graphics.Canvas
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import android.view.View
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.cbrt
 import kotlin.math.pow
@@ -76,8 +80,45 @@ internal object Ux4Pixel {
      */
     fun captureContent(activity: Activity): Bitmap {
         val content = activity.findViewById<View>(android.R.id.content)
-        val bmp = Bitmap.createBitmap(content.width, content.height, Bitmap.Config.ARGB_8888)
-        content.draw(Canvas(bmp))
-        return bmp
+        val window = activity.window
+        // PixelCopy of the WINDOW, NOT content.draw(Canvas): Coil decodes tile
+        // photos into HARDWARE bitmaps and a software canvas refuses them
+        // ("Software rendering doesn't support hardware bitmaps", seen on
+        // Xiaomi/SDK 35 with Ux7RotationCoverageTest); PixelCopy composites
+        // the hardware layers instead. PixelCopy has no View overload, so the
+        // window is captured and cropped to the content view (the semantics
+        // origin) — the crop keeps boundsInRoot coordinates intact. Latching
+        // is safe: the callback runs on the main thread while the caller (the
+        // test body thread) waits.
+        val bmp = Bitmap.createBitmap(
+            window.decorView.width,
+            window.decorView.height,
+            Bitmap.Config.ARGB_8888,
+        )
+        val latch = CountDownLatch(1)
+        var result = PixelCopy.ERROR_UNKNOWN
+        PixelCopy.request(
+            window,
+            bmp,
+            PixelCopy.OnPixelCopyFinishedListener { r ->
+                result = r
+                latch.countDown()
+            },
+            Handler(Looper.getMainLooper()),
+        )
+        if (!latch.await(10, TimeUnit.SECONDS)) {
+            throw IllegalStateException("PixelCopy timed out")
+        }
+        if (result != PixelCopy.SUCCESS) {
+            throw IllegalStateException("PixelCopy failed: result=$result")
+        }
+        val loc = IntArray(2)
+        content.getLocationInWindow(loc)
+        if (loc[0] == 0 && loc[1] == 0 &&
+            bmp.width == content.width && bmp.height == content.height
+        ) {
+            return bmp
+        }
+        return Bitmap.createBitmap(bmp, loc[0], loc[1], content.width, content.height)
     }
 }

@@ -2,6 +2,7 @@ package io.github.alexolvin.partypad.backup
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.Log
 import io.github.alexolvin.partypad.BuildConfig
 import io.github.alexolvin.partypad.config.Tunables
@@ -10,6 +11,9 @@ import io.github.alexolvin.partypad.data.TileRepository
 import io.github.alexolvin.partypad.domain.PhotoTransform
 import io.github.alexolvin.partypad.domain.Tile
 import io.github.alexolvin.partypad.domain.TileColor
+import io.github.alexolvin.partypad.media.MediaStoreResolver
+import io.github.alexolvin.partypad.media.SafUris
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -47,9 +51,28 @@ class PpadBackup(
     /** Writes the archive to the document [uri] (an ACTION_CREATE_DOCUMENT target). */
     suspend fun exportTo(uri: Uri, onProgress: (Int, Int) -> Unit): ExportOutcome =
         withContext(Dispatchers.IO) {
-            val out = context.contentResolver.openOutputStream(uri)
-                ?: throw PpadException(PpadErrorKind.IO_FAILED)
-            out.use { exportToStream(it, onProgress) }
+            // UX11 §4: the document write can die the same way the read does
+            // (a full cache, a dying provider) — the raw throw used to escape
+            // the UI's PpadException catch; now it is typed with its cause.
+            val out = try {
+                context.contentResolver.openOutputStream(uri)
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                Log.e(TAG, "exportTo: openOutputStream failed, uri=$uri", t)
+                throw PpadException(kindOf(t), t)
+            } ?: run {
+                Log.e(TAG, "exportTo: openOutputStream returned null, uri=$uri")
+                throw PpadException(PpadErrorKind.IO_FAILED)
+            }
+            out.use {
+                try {
+                    exportToStream(it, onProgress)
+                } catch (t: Throwable) {
+                    if (t is PpadException || t is CancellationException) throw t
+                    Log.e(TAG, "exportTo: write failed, uri=$uri", t)
+                    throw PpadException(kindOf(t), t)
+                }
+            }
         }
 
     /**
@@ -173,9 +196,127 @@ class PpadBackup(
     /** Imports the document [uri] (an ACTION_OPEN_DOCUMENT target); returns the
      *  number of tile rows replaced. Throws [PpadException] on any rejection. */
     suspend fun importFrom(uri: Uri): Int = withContext(Dispatchers.IO) {
-        val input = context.contentResolver.openInputStream(uri)
-            ?: throw PpadException(PpadErrorKind.IO_FAILED)
+        // UX10: SAF can throw raw (SecurityException once a grant expires,
+        // FileNotFoundException); the UI renders only PpadException, so a raw
+        // throw here escaped the catch and crashed the app.
+        // UX11 §4: a provider can also deny ITS OWN hop (the Downloads provider
+        // on One UI refuses its MediaStore delegation), so the open has
+        // fallbacks of its own before the failure is reported.
+        val input = openImportStream(uri)
         input.use { importFromStream(it) }
+    }
+
+    /**
+     * UX11 §4: opens [uri] for import — the resolver first (the SAF grant),
+     * then, when the provider denies the open, the file's own path (a
+     * Downloads `raw:` or an external-storage `primary:` document id), then
+     * the external-storage provider itself (the same document id, opened by
+     * `com.android.externalstorage` without the MediaStore hop that denied
+     * the first provider), then its MediaStore Files row (the DS2 §1 trick,
+     * extended to non-audio documents). The FIRST failure is the one
+     * reported: it is the cause the user sees, mapped by [kindOf].
+     */
+    private fun openImportStream(uri: Uri): InputStream {
+        if (uri.scheme == "file") {
+            val path = uri.path
+            if (path == null) throw PpadException(PpadErrorKind.NOT_FOUND)
+            return try {
+                File(path).inputStream()
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                Log.e(TAG, "importFrom: file open failed, path=$path", t)
+                throw PpadException(kindOf(t), t)
+            }
+        }
+        var first: Throwable? = null
+        fun remember(t: Throwable) {
+            if (first == null) first = t
+        }
+        try {
+            val stream = context.contentResolver.openInputStream(uri)
+            if (stream != null) return stream
+            remember(PpadException(PpadErrorKind.IO_FAILED))
+            Log.e(TAG, "importFrom: openInputStream returned null, uri=$uri")
+        } catch (t: Throwable) {
+            if (t is CancellationException) throw t
+            remember(t)
+            Log.e(TAG, "importFrom: openInputStream failed, uri=$uri", t)
+        }
+        val path = SafUris.rawPathOf(uri)
+        if (path != null && File(path).isFile) {
+            try {
+                val stream = File(path).inputStream()
+                Log.i(TAG, "importFrom: opened via direct path after provider denial, path=$path")
+                return stream
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                remember(t)
+                Log.e(TAG, "importFrom: direct path open failed, path=$path", t)
+            }
+        }
+        // Scoped storage denies the POSIX open of a file the app neither owns
+        // nor can see in its MediaStore view (EACCES); the external-storage
+        // provider still opens it itself on the primary volume.
+        if (path != null) {
+            val docId = SafUris.storageDocIdOf(path)
+            if (docId != null) {
+                val extUri =
+                    DocumentsContract.buildDocumentUri(SafUris.DOCUMENTS_AUTHORITY, docId)
+                try {
+                    val stream = context.contentResolver.openInputStream(extUri)
+                    if (stream != null) {
+                        Log.i(TAG, "importFrom: opened via external-storage provider after provider denial, uri=$extUri")
+                        return stream
+                    }
+                    remember(PpadException(PpadErrorKind.IO_FAILED))
+                } catch (t: Throwable) {
+                    if (t is CancellationException) throw t
+                    remember(t)
+                    Log.e(TAG, "importFrom: external-storage provider open failed, uri=$extUri", t)
+                }
+            }
+        }
+        if (path != null) {
+            val mediaUri = MediaStoreResolver.resolvePathToFilesUri(context, path)
+            if (mediaUri != null) {
+                try {
+                    val stream = context.contentResolver.openInputStream(mediaUri)
+                    if (stream != null) {
+                        Log.i(TAG, "importFrom: opened via MediaStore row after provider denial, uri=$mediaUri")
+                        return stream
+                    }
+                    remember(PpadException(PpadErrorKind.IO_FAILED))
+                } catch (t: Throwable) {
+                    if (t is CancellationException) throw t
+                    remember(t)
+                    Log.e(TAG, "importFrom: MediaStore row open failed, uri=$mediaUri", t)
+                }
+            }
+        }
+        val failure = first ?: PpadException(PpadErrorKind.IO_FAILED)
+        throw PpadException(kindOf(failure), failure)
+    }
+
+    /**
+     * UX11 §4: the cause of a failed open/export as a user-facing kind. ENOSPC
+     * arrives as an IOException (or a FileNotFoundException) whose message is
+     * the only carrier of «no space», so the message chain is checked before
+     * the exception types.
+     */
+    private fun kindOf(t: Throwable): PpadErrorKind {
+        if (t is OutOfMemoryError) return PpadErrorKind.NO_SPACE
+        var c: Throwable? = t
+        while (c != null) {
+            if (c.message?.contains("no space", ignoreCase = true) == true) {
+                return PpadErrorKind.NO_SPACE
+            }
+            c = c.cause
+        }
+        return when (t) {
+            is SecurityException -> PpadErrorKind.NO_ACCESS
+            is FileNotFoundException -> PpadErrorKind.NOT_FOUND
+            else -> PpadErrorKind.IO_FAILED
+        }
     }
 
     /**
@@ -186,10 +327,25 @@ class PpadBackup(
      * back, temp directories deleted).
      */
     suspend fun importFromStream(input: InputStream): Int = withContext(Dispatchers.IO) {
-        val stage = File.createTempFile("ppad-stage", ".zip", context.cacheDir)
+        // UX10: the staging phase must not leak raw exceptions — a full cache
+        // or a dying SAF stream used to escape SettingsScreen's PpadException
+        // catch (SettingsScreen.kt:557) and crash the app.
+        val stage = try {
+            File.createTempFile("ppad-stage", ".zip", context.cacheDir)
+        } catch (t: Throwable) {
+            if (t is CancellationException) throw t
+            Log.e(TAG, "importFromStream: createTempFile failed, cacheDir=${context.cacheDir}", t)
+            throw PpadException(kindOf(t), t)
+        }
         val extractDir = File(context.cacheDir, "ppad-extract")
         try {
-            PpadArchive.stageToTempFile(input, stage, Tunables.ppadMaxUncompressedBytes)
+            try {
+                PpadArchive.stageToTempFile(input, stage, Tunables.ppadMaxUncompressedBytes)
+            } catch (t: Throwable) {
+                if (t is PpadException || t is CancellationException) throw t
+                Log.e(TAG, "importFromStream: staging failed", t)
+                throw PpadException(kindOf(t), t)
+            }
             val manifest = PpadArchive.validateAndExtract(
                 stage, extractDir, Tunables.ppadMaxUncompressedBytes,
             )
@@ -216,10 +372,19 @@ class PpadBackup(
         audioDurationMs = audioDurationMs,
         startMs = startMs,
         endMs = endMs,
-        photoTransform = PhotoTransform(photoScale, photoOffsetX, photoOffsetY),
-        fadeInMs = fadeInMs,
-        fadeOutMs = fadeOutMs,
-        gainDbX10 = gainDbX10,
+        // UX10 §2.1: values outside the current ranges (and NaN, which a
+        // hand-edited document can carry) are clamped to the gesture limits —
+        // the same clamp the editor applies (UX6 §2, UX7 volume clamp).
+        photoTransform = PhotoTransform.clamp(
+            PhotoTransform(
+                if (photoScale.isFinite()) photoScale else 1f,
+                if (photoOffsetX.isFinite()) photoOffsetX else 0f,
+                if (photoOffsetY.isFinite()) photoOffsetY else 0f,
+            ),
+        ),
+        fadeInMs = fadeInMs.coerceIn(Tunables.fadeInMinMs, Tunables.fadeInMaxMs),
+        fadeOutMs = fadeOutMs.coerceIn(Tunables.fadeOutMinMs, Tunables.fadeOutMaxMs),
+        gainDbX10 = gainDbX10.coerceIn(Tunables.gainMinDbX10, Tunables.gainMaxDbX10),
         updatedAt = System.currentTimeMillis(),
     )
 
@@ -267,7 +432,8 @@ class PpadBackup(
             stashed.forEach { (stash, original) ->
                 if (!stash.renameTo(original)) Log.w(TAG, "file rollback failed: ${original.name}")
             }
-            throw if (t is PpadException) t else PpadException(PpadErrorKind.IO_FAILED, t)
+            if (t !is PpadException) Log.e(TAG, "applyImport: failed, rolling back", t)
+            throw if (t is PpadException) t else PpadException(kindOf(t), t)
         }
         pruneUnreferenced(tracksDir, manifest.tiles.mapNotNull { it.track?.file?.let(::File)?.name })
         pruneUnreferenced(photosDir, manifest.tiles.mapNotNull { it.photo?.let(::File)?.name })
@@ -285,6 +451,7 @@ class PpadBackup(
         if (target.exists()) {
             val stash = File(dir, source.name + ".old")
             if (!target.renameTo(stash)) {
+                Log.e(TAG, "copyInto: rename to stash failed, target=${target.path}")
                 throw PpadException(PpadErrorKind.IO_FAILED)
             }
             stashed += stash to target

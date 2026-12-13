@@ -16,6 +16,17 @@ enum class PpadErrorKind {
     /** The uncompressed size exceeds [io.github.alexolvin.partypad.config.Tunables.ppadMaxUncompressedBytes]. */
     TOO_LARGE,
 
+    /** The document was denied: an expired SAF grant, or a provider that
+     *  refuses to open it (UX11 §4 — the Downloads provider on One UI denies
+     *  its own MediaStore hop with a SecurityException). */
+    NO_ACCESS,
+
+    /** The document is gone: moved, deleted, or the provider lost the row. */
+    NOT_FOUND,
+
+    /** The cache or the app files ran out of space while staging/exporting. */
+    NO_SPACE,
+
     /** Reading the document or writing the app files failed. */
     IO_FAILED,
 }

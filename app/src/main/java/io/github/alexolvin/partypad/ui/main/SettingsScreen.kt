@@ -1,9 +1,11 @@
 package io.github.alexolvin.partypad.ui.main
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -78,6 +80,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.compose.AsyncImage
 import com.mikepenz.aboutlibraries.ui.compose.LibraryDefaults
 import com.mikepenz.aboutlibraries.ui.compose.android.produceLibraries
@@ -96,6 +99,7 @@ import io.github.alexolvin.partypad.config.ThemeTokens
 import io.github.alexolvin.partypad.config.Tunables
 import io.github.alexolvin.partypad.domain.GridShrinker
 import io.github.alexolvin.partypad.domain.Tile
+import io.github.alexolvin.partypad.media.StorageAccess
 import io.github.alexolvin.partypad.ui.common.feedbackClick
 import io.github.alexolvin.partypad.ui.theme.LocalPalette
 import java.time.LocalDateTime
@@ -262,6 +266,62 @@ private fun SettingsMain(
         if (uri != null) pendingImport = uri
     }
 
+    // UX11 §5: the uri of a NO_ACCESS-denied import — the grant action below
+    // keeps it, and the resume observer retries the import once the
+    // permission lands, so the owner never re-picks the file.
+    var failedImportUri by remember { mutableStateOf<Uri?>(null) }
+
+    fun runImport(uri: Uri) {
+        importing = true
+        scope.launch {
+            message = null
+            try {
+                val rows = backup.importFrom(uri)
+                message = res.getQuantityString(
+                    R.plurals.settings_backup_import_result,
+                    rows,
+                    rows,
+                )
+                messageIsError = false
+                failedImportUri = null
+            } catch (e: PpadException) {
+                // UX11 §2: the generic message must not swallow the cause —
+                // log the full chain (uri + Throwable).
+                Log.e(TAG, "import failed: uri=$uri kind=${e.kind}", e)
+                message = errorTexts[e.kind]
+                messageIsError = true
+                // UX11 §5: a denial is fixable — remember the uri while no
+                // access can open it yet.
+                failedImportUri = if (e.kind == PpadErrorKind.NO_ACCESS) uri else null
+            } finally {
+                importing = false
+            }
+        }
+    }
+
+    // UX11 §5: below API 30 the legacy permission covers the read, and its
+    // dialog is the whole grant flow; on 30+ the all-files screen is.
+    val legacyPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val uri = failedImportUri
+        if (granted && uri != null) {
+            failedImportUri = null
+            runImport(uri)
+        }
+    }
+
+    // UX11 §5: coming back from the all-files screen with the toggle on
+    // finishes the import the denial interrupted — no re-pick needed.
+    LifecycleResumeEffect(failedImportUri) {
+        val uri = failedImportUri
+        if (uri != null && StorageAccess.isGranted(context)) {
+            failedImportUri = null
+            runImport(uri)
+        }
+        onPauseOrDispose { }
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(
             modifier = Modifier
@@ -369,6 +429,27 @@ private fun SettingsMain(
                         },
                     )
                 }
+                // UX11 §5: the denial has a fix — offer the grant action
+                // right under the cause; the resume observer retries the
+                // import once the permission lands.
+                val failedUri = failedImportUri
+                if (failedUri != null && !StorageAccess.isGranted(context)) {
+                    Spacer(Modifier.height(ThemeTokens.editorChipPadDp))
+                    TextButton(
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                context.startActivity(StorageAccess.settingsIntent(context))
+                            } else {
+                                legacyPermissionLauncher.launch(
+                                    Manifest.permission.READ_EXTERNAL_STORAGE,
+                                )
+                            }
+                        },
+                        modifier = Modifier.testTag("backup_grant_access"),
+                    ) {
+                        Text(stringResource(R.string.settings_backup_grant_access))
+                    }
+                }
 
                 Spacer(Modifier.height(ThemeTokens.settingsGroupGapDp))
                 GroupLabel(stringResource(R.string.settings_group_support))
@@ -441,9 +522,16 @@ private fun SettingsMain(
                     }
                 }
 
-                // WP4 §1.2: «Ориентация» debug section — debug build only, the hook
-                // stays null in preview/release (gate G6).
+                // WP4 §1.2: «Ориентация» debug section — debug and preview
+                // builds install it (UX8 §1 reproduces the rotation defect on
+                // the owner-preview build); release keeps the hook null (G6).
                 OrientationDebugUiProvider.section?.let { section ->
+                    Spacer(Modifier.height(ThemeTokens.settingsGroupGapDp))
+                    section()
+                }
+                // UX8 §1: «Демо-состояние» section — re-seed with/without
+                // photos for the rotation captures; debug and preview only.
+                DemoSeedUiProvider.section?.let { section ->
                     Spacer(Modifier.height(ThemeTokens.settingsGroupGapDp))
                     section()
                 }
@@ -536,24 +624,7 @@ private fun SettingsMain(
                 confirmButton = {
                     TextButton(onClick = {
                         pendingImport = null
-                        importing = true
-                        scope.launch {
-                            message = null
-                            try {
-                                val rows = backup.importFrom(uri)
-                                message = res.getQuantityString(
-                                    R.plurals.settings_backup_import_result,
-                                    rows,
-                                    rows,
-                                )
-                                messageIsError = false
-                            } catch (e: PpadException) {
-                                message = errorTexts[e.kind]
-                                messageIsError = true
-                            } finally {
-                                importing = false
-                            }
-                        }
+                        runImport(uri)
                     }) { Text(stringResource(R.string.settings_backup_confirm_replace)) }
                 },
                 dismissButton = {
@@ -1204,6 +1275,7 @@ private fun cdRes(choice: BackgroundChoice): Int = when (choice) {
 private const val BACKUP_MIME = "application/octet-stream"
 private const val BACKUP_MIME_ANY = "*/*"
 private val EXPORT_NAME_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")
+private const val TAG = "PP_SETTINGS"
 
 /**
  * The typed `.ppad` rejection texts (UX3 §2.3 / REL1 §1.2), captured once per
@@ -1215,6 +1287,9 @@ private fun ppadErrorTexts(): Map<PpadErrorKind, String> = mapOf(
     PpadErrorKind.INVALID_ARCHIVE to stringResource(R.string.settings_backup_error_invalid),
     PpadErrorKind.NEWER_VERSION to stringResource(R.string.settings_backup_error_newer),
     PpadErrorKind.TOO_LARGE to stringResource(R.string.settings_backup_error_too_large),
+    PpadErrorKind.NO_ACCESS to stringResource(R.string.settings_backup_error_no_access),
+    PpadErrorKind.NOT_FOUND to stringResource(R.string.settings_backup_error_not_found),
+    PpadErrorKind.NO_SPACE to stringResource(R.string.settings_backup_error_no_space),
     PpadErrorKind.IO_FAILED to stringResource(R.string.settings_backup_error_io),
 )
 

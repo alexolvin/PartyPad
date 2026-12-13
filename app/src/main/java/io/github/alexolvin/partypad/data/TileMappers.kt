@@ -1,5 +1,6 @@
 package io.github.alexolvin.partypad.data
 
+import io.github.alexolvin.partypad.config.Tunables
 import io.github.alexolvin.partypad.domain.PhotoTransform
 import io.github.alexolvin.partypad.domain.Tile
 import io.github.alexolvin.partypad.domain.TileColor
@@ -20,7 +21,9 @@ fun TileEntity.toDomain(): Tile = Tile(
     photoTransform = PhotoTransform(photoScale, photoOffsetX, photoOffsetY),
     fadeInMs = fadeInMs,
     fadeOutMs = fadeOutMs,
-    gainDbX10 = gainDbX10,
+    // UX7 §4: rows stored below the new −5.0 dB floor (older builds) are
+    // clamped on read — the domain never sees an out-of-range gain.
+    gainDbX10 = gainDbX10.coerceIn(Tunables.gainMinDbX10, Tunables.gainMaxDbX10),
     updatedAt = updatedAt,
 )
 

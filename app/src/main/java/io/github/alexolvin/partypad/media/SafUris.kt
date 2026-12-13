@@ -70,4 +70,43 @@ object SafUris {
     /** Whether [uri] carries a persisted READ grant right now. */
     fun hasPersistedRead(resolver: ContentResolver, uri: Uri): Boolean =
         resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
+
+    /**
+     * UX11 §4: the filesystem path behind [uri], or null when the URI carries
+     * none — a `file` path as-is, a Downloads `raw:<path>` document id, or an
+     * external-storage `primary:<rel>` id (the internal volume only; an SD
+     * volume's mount point is not derivable from the id). The import fallback
+     * chain uses it when the picked provider denies the open.
+     */
+    fun rawPathOf(uri: Uri): String? {
+        if (uri.scheme == "file") return uri.path
+        val docId = treeDocIdOf(uri) ?: return null
+        return when {
+            docId.startsWith("raw:") -> docId.removePrefix("raw:")
+            docId.startsWith("primary:") -> "/storage/emulated/0/" + docId.removePrefix("primary:")
+            else -> null
+        }
+    }
+
+    /**
+     * UX11 §4: the external-storage document id of a filesystem [path] —
+     * `/storage/emulated/0/<rel>` becomes `primary:<rel>`, any
+     * `/storage/<volume>/<rel>` becomes `<volume>:<rel>`. On the primary
+     * volume that provider opens the file directly (no MediaStore hop), so a
+     * document some other provider denied by delegating to MediaStore can
+     * still be opened through this one — the import fallback chain uses it
+     * when the direct POSIX open is denied by scoped storage.
+     */
+    fun storageDocIdOf(path: String): String? {
+        // The primary volume's mount point is /storage/emulated/0 — the 0 is
+        // the user id, not a path segment, so the volume prefix is three
+        // levels deep there and two elsewhere.
+        if (path.startsWith("/storage/emulated/0/")) {
+            val rel = path.removePrefix("/storage/emulated/0/")
+            return if (rel.isEmpty()) null else "primary:$rel"
+        }
+        val m = Regex("^/storage/([^/]+)/(.+)$").matchEntire(path) ?: return null
+        val (volume, rel) = m.destructured
+        return "$volume:$rel"
+    }
 }

@@ -44,7 +44,11 @@
     <string name="settings_backup_error_invalid">Diese Datei ist keine PartyPad-Sicherung</string>
     <string name="settings_backup_error_newer">Datei wurde von einer neueren Version von PartyPad erstellt</string>
     <string name="settings_backup_error_too_large">Archiv ist zu groß</string>
+    <string name="settings_backup_error_no_access">Keine Zugriffsberechtigung auf die Datei — wählen Sie sie erneut aus</string>
+    <string name="settings_backup_error_not_found">Datei nicht gefunden — sie wurde möglicherweise verschoben oder gelöscht</string>
+    <string name="settings_backup_error_no_space">Nicht genug Speicherplatz zum Schreiben der Datei</string>
     <string name="settings_backup_error_io">Dateien konnten nicht gelesen oder geschrieben werden</string>
+    <string name="settings_backup_grant_access">Zugriff auf alle Dateien gewähren</string>
     <string name="no_track">kein Track</string>
     <string name="unavailable">nicht verfügbar</string>
     <string name="track_unavailable_toast">Track nicht verfügbar — Editor öffnen</string>
@@ -79,8 +83,6 @@
     <string name="editor_waveform_start_plus">Start +0.1 s</string>
     <string name="editor_waveform_end_minus">Ende −0.1 s</string>
     <string name="editor_waveform_end_plus">Ende +0.1 s</string>
-    <string name="editor_waveform_group_start">Start</string>
-    <string name="editor_waveform_group_end">Ende</string>
     <string name="editor_waveform_unavailable">Waveform nicht verfügbar</string>
     <string name="editor_waveform_handle_start">Start-Griff</string>
     <string name="editor_waveform_handle_end">End-Griff</string>
@@ -89,8 +91,8 @@
     <string name="editor_fade_out">Fade-out</string>
     <string name="editor_volume">Lautstärke</string>
     <string name="editor_fade_value">%1$.1f s</string>
-    <string name="editor_gain_value">%1$+.1f dB</string>
-    <string name="editor_gain_value_zero">0 dB</string>
+    <string name="editor_gain_value">%1$+.1f</string>
+    <string name="editor_gain_value_zero">0</string>
     <string name="main_title">Party Pad</string>
     <string name="tile_stop_button">Stopp</string>
     <string name="editor_browse">Durchsuchen</string>

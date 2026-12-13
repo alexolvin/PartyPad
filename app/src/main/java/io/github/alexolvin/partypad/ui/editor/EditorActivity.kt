@@ -354,6 +354,10 @@ class EditorActivity : ComponentActivity() {
                     onFadeInChange = ::onFadeInChange,
                     onFadeOutChange = ::onFadeOutChange,
                     onGainChange = ::onGainChange,
+                    // DS5 §2.1: the «‹» in the top panel. Every change is
+                    // persisted as it happens and onDestroy flushes pending
+                    // writes, so finishing loses nothing.
+                    onBack = { finish() },
                 )
                 // WP4 §3.4: the owner's decision dialog on a denied read.
                 if (accessDenied.value != null) {
@@ -568,10 +572,19 @@ class EditorActivity : ComponentActivity() {
     }
 
     private fun onGainChange(gainDbX10: Int) {
-        draft.value = draft.value.copy(
-            gainDbX10 = gainDbX10.coerceIn(Tunables.gainMinDbX10, Tunables.gainMaxDbX10),
-        )
+        val clamped = gainDbX10.coerceIn(Tunables.gainMinDbX10, Tunables.gainMaxDbX10)
+        draft.value = draft.value.copy(gainDbX10 = clamped)
         markPersist(TileField.PARAMS)
+        // UX8 §2 (owner scenario): the slider retargets the sound playing
+        // right now — a grid-started clip included — regardless of where the
+        // sound started. The engine applies it only while the playing clip
+        // belongs to THIS tile; no-op while nothing plays (the next player
+        // starts with the draft's gain).
+        val applied = container.playbackEngine.retargetLiveGain(tileId, clamped)
+        Diagnostics.log(
+            "ux8 onGainChange: gain=$clamped applied=$applied" +
+                " previewActive=${container.playbackEngine.isPreviewActive}",
+        )
     }
 
     // --- Position (§3.5) ------------------------------------------------------
@@ -684,10 +697,13 @@ class EditorActivity : ComponentActivity() {
         playPreview(fromMs, source)
     }
 
-    /** DS2 §3.8: stop the editor preview; the journal records the editor
-     *  playback state going back to IDLE (the machine check reads it). */
+    /** DS2 §3.8 / UX8 §2: stop the editor transport; the journal records the
+     *  editor playback state going back to IDLE (the machine check reads it).
+     *  UX8 §2 (owner scenario step 3): «Стоп» stops ANY sound playing right
+     *  now — a grid-started clip included — not just the editor preview. */
     private fun stopEditorPreview() {
-        container.playbackEngine.stopPreview()
+        Diagnostics.log("ux8 editor Stop pressed")
+        container.playbackEngine.stopActiveSound()
         previewPaused.value = false
         previewSource.value = null
         previewWindowMs = null

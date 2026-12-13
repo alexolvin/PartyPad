@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Adaptive launcher icon uses @drawable/ic_launcher_background (gradient);
-         the previous solid fallback color is no longer referenced. -->
+    <!-- Adaptive launcher icon layers are the owner's rasters in
+         drawable-nodpi/ (ICON1 §1); the previous solid fallback color is no
+         longer referenced. -->
 </resources>

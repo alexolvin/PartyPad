@@ -7,8 +7,9 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 
 /**
  * Release renderers factory (UX3 §1.3): ExoPlayer's default renderer set plus one
- * audio processor — [TileGainProcessor], which applies the tapped tile's gain trim
- * and BYPASSES itself at 0 dB (byte-identical PCM).
+ * audio processor — [TileGainProcessor], which applies the tapped tile's gain
+ * trim (UX7 §4: at 0 dB it copies the PCM byte-identically instead of bypassing,
+ * so the gain can change live mid-play — UX7 §4.6).
  *
  * The debug build replaces this through [RenderersFactoryProvider] (its factory
  * also installs the PCM capture tee); release never references a debug class
@@ -17,7 +18,14 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 class TileRenderersFactory(
     context: Context,
     private val gainDbX10: Int,
-) : DefaultRenderersFactory(context) {
+) : DefaultRenderersFactory(context), LiveGainSink {
+
+    /** UX7 §4.6: the processor installed in the sink — the engine retargets it live. */
+    val gainProcessor = TileGainProcessor(gainDbX10)
+
+    override fun setGainDbX10(gainDbX10: Int) = gainProcessor.setGainDbX10(gainDbX10)
+
+    override val liveGainDbX10: Int get() = gainProcessor.liveGainDbX10
 
     override fun buildAudioSink(
         context: Context,
@@ -25,6 +33,6 @@ class TileRenderersFactory(
         enableOffload: Boolean,
     ): AudioSink? = DefaultAudioSink.Builder(context)
         .setEnableFloatOutput(floatOutputEnabled)
-        .setAudioProcessors(arrayOf(TileGainProcessor(gainDbX10)))
+        .setAudioProcessors(arrayOf(gainProcessor))
         .build()
 }

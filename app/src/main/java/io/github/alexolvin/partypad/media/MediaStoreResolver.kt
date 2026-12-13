@@ -44,6 +44,34 @@ object MediaStoreResolver {
         }
     }
 
+    /**
+     * UX11 §4: the MediaStore **Files** URI of the file at [path], or null
+     * when no row matches. A `.ppad` document is not audio, so [resolveFor]'s
+     * Audio collection never sees it; on One UI the picked provider (the
+     * Downloads one, for files under Download/) denies its own MediaStore hop
+     * instead, and the app re-resolves the path against Files itself.
+     */
+    fun resolvePathToFilesUri(context: Context, path: String): Uri? {
+        val base = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        return try {
+            context.contentResolver.query(
+                base,
+                arrayOf(MediaStore.Files.FileColumns._ID),
+                "${MediaStore.MediaColumns.DATA}=?",
+                arrayOf(path),
+                null,
+            )?.use { c ->
+                if (c.moveToFirst()) {
+                    Uri.withAppendedPath(base, c.getLong(0).toString())
+                } else {
+                    null
+                }
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** Every mounted storage root of this device (internal + SD + …).
      *  [StorageVolume.getDirectory] needs API 30; below that the DATA
      *  selection is skipped and [resolveFor] falls back to name + size. */

@@ -50,7 +50,11 @@
     <string name="settings_backup_error_invalid">Файл не є резервною копією PartyPad</string>
     <string name="settings_backup_error_newer">Файл створено новішою версією PartyPad</string>
     <string name="settings_backup_error_too_large">Архів завеликий</string>
+    <string name="settings_backup_error_no_access">Немає доступу до файла — виберіть його заново</string>
+    <string name="settings_backup_error_not_found">Файл не знайдено: його могли перемістити або видалити</string>
+    <string name="settings_backup_error_no_space">Недостатньо місця для запису файла</string>
     <string name="settings_backup_error_io">Не вдалося прочитати або записати файли</string>
+    <string name="settings_backup_grant_access">Надати доступ до всіх файлів</string>
     <string name="no_track">немає треку</string>
     <string name="unavailable">недоступний</string>
     <string name="track_unavailable_toast">Трек недоступний — відкрийте редактор</string>
@@ -85,8 +89,6 @@
     <string name="editor_waveform_start_plus">Початок +0.1 с</string>
     <string name="editor_waveform_end_minus">Кінець −0.1 с</string>
     <string name="editor_waveform_end_plus">Кінець +0.1 с</string>
-    <string name="editor_waveform_group_start">Початок</string>
-    <string name="editor_waveform_group_end">Кінець</string>
     <string name="editor_waveform_unavailable">Форма хвилі недоступна</string>
     <string name="editor_waveform_handle_start">Ручка початку</string>
     <string name="editor_waveform_handle_end">Ручка кінця</string>
@@ -95,8 +97,8 @@
     <string name="editor_fade_out">Затухання</string>
     <string name="editor_volume">Гучність</string>
     <string name="editor_fade_value">%1$.1f s</string>
-    <string name="editor_gain_value">%1$+.1f dB</string>
-    <string name="editor_gain_value_zero">0 dB</string>
+    <string name="editor_gain_value">%1$+.1f</string>
+    <string name="editor_gain_value_zero">0</string>
     <string name="main_title">Party Pad</string>
     <string name="tile_stop_button">Зупинити</string>
     <string name="editor_browse">Вибрати</string>

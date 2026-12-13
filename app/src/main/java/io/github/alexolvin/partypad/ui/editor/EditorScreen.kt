@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -48,13 +50,19 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -65,12 +73,20 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import io.github.alexolvin.partypad.R
 import io.github.alexolvin.partypad.config.ThemeTokens
 import io.github.alexolvin.partypad.config.Tunables
+import io.github.alexolvin.partypad.domain.GainSnap
 import io.github.alexolvin.partypad.domain.GridSpec
 import io.github.alexolvin.partypad.domain.PhotoTransform
 import io.github.alexolvin.partypad.domain.TimeCode
@@ -99,6 +115,16 @@ import kotlin.math.roundToInt
  * DS2 §3.8: the playback row is five icon buttons; the one that started the
  * running preview ([playingSource]) is tinted with the accent, and «Сбросить»
  * asks for confirmation in a dialog owned by the activity.
+ *
+ * DS5 §2 (owner's design mock, kept locally): the look and the
+ * arrangement change, the logic does not — the top bar is the settings screen's
+ * (back arrow + bold title, DS4 §3), the preview sits in a 20 dp outlined card
+ * with the round dark pencil top-right and the colour circle + bold name
+ * bottom-left, the position becomes a grid of separate L × S buttons and the
+ * colours a 2 × 4 grid of rounded squares (6 dp gaps, current/selected
+ * accented), the track field is 56 dp `surfaceContainerHigh`, the four boundary
+ * buttons are equal outlined 64 dp cards with the time labels centred under
+ * each pair, and the five playback icons share ONE outlined 72 dp card.
  */
 @Composable
 fun EditorScreen(
@@ -127,23 +153,20 @@ fun EditorScreen(
     onFadeInChange: (Int) -> Unit,
     onFadeOutChange: (Int) -> Unit,
     onGainChange: (Int) -> Unit,
+    onBack: () -> Unit,
 ) {
     // The outer box is finite (no scroll inside it) so the preview geometry can
     // be derived from the real window size; the content below scrolls. The bars
     // padding lives on the scrolling content, NOT on the constraint scope: the
     // grid paints edge-to-edge, so the preview aspect must mirror the grid's
     // FULL-window cell aspect (§3.2.1).
-    // DS1 §2.10: the settings background follows the main screen (§1.3) —
-    // flat #F7F7F9 light, the vertical gradient dark — not the plain surface.
+    // ICON1 §3.1: the screen paints in full-width bands (A–E) — this is the
+    // base band colour; each EditorBand paints its own band over it.
     val palette = LocalPalette.current
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(palette.screenBgTop, palette.screenBgBottom),
-                ),
-            ),
+            .background(palette.editorBandTop),
     ) {
         val density = LocalDensity.current
         val measuredCell = GridGeometryCache.cellFor(gridSpec.L, gridSpec.S)
@@ -155,82 +178,113 @@ fun EditorScreen(
         // Captured at the constraint scope: the scrolling content below reads
         // these (nested lambdas cannot reach the scope receiver).
         val availWidth = maxWidth
+        // ICON1 §3.1: five full-width bands (A–E) separated by 1 dp lines —
+        // the alternating bands are part of the design, so the horizontal
+        // padding moves INSIDE the bands and the band colours reach the
+        // screen edges.
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = ThemeTokens.screenPaddingDp),
-            verticalArrangement = Arrangement.spacedBy(ThemeTokens.editorSectionGapDp),
+                .verticalScroll(rememberScrollState()),
         ) {
-            // DS2 §3.1: the title on one 56 dp row directly below the status
-            // bar — the same rhythm as the main screen's top bar (§2.1).
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(ThemeTokens.topBarRowDp)
-                    .testTag("editor_title"),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(
-                    text = stringResource(R.string.editor_title),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = ThemeTokens.editorTitleSp,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
+            // Band A — title + preview row (DS5 §2.1, UX6 §3).
+            EditorBand(glow = true) {
+                // DS5 §2.1: the settings screen's top panel — «‹» left and the
+                // bold title, like DS4 §3.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(ThemeTokens.topBarRowDp)
+                        .testTag("editor_title"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(ThemeTokens.iconButtonTouchDp)
+                            .testTag("btn_editor_back")
+                            .clickable(onClick = onBack),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.settings_back),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(ThemeTokens.settingsTopBarBackDp),
+                        )
+                    }
+                    Spacer(Modifier.width(ThemeTokens.settingsRowIconGapDp))
+                    Text(
+                        text = stringResource(R.string.editor_title),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontSize = ThemeTokens.editorTitleSp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                // UX6 §3 row 1: the preview left, the field miniature right of
+                // it — the map scales to the preview height, tops aligned, the
+                // whole L x S field visible.
+                PreviewRow(
+                    draft = draft,
+                    angle = angle,
+                    position = position,
+                    geo = geo,
+                    photoImporter = photoImporter,
+                    tiles = tiles,
+                    gridSpec = gridSpec,
+                    availableWidth = availWidth - ThemeTokens.screenPaddingDp *
+                        Tunables.halfDivisor,
+                    selected = draft.color,
+                    onNameChange = onNameChange,
+                    onTransformChange = onTransformChange,
+                    onPencilClick = onPencilClick,
+                    onMoveTo = onMoveTo,
+                    onColorChange = onColorChange,
                 )
             }
-            // UX6 §3 row 1: the preview left, the field miniature right of it —
-            // the map scales to the preview height, tops aligned, the whole
-            // L x S field visible.
-            PreviewRow(
-                draft = draft,
-                angle = angle,
-                position = position,
-                geo = geo,
-                photoImporter = photoImporter,
-                tiles = tiles,
-                gridSpec = gridSpec,
-                availableWidth = availWidth - ThemeTokens.screenPaddingDp *
-                    Tunables.halfDivisor,
-                selected = draft.color,
-                onNameChange = onNameChange,
-                onTransformChange = onTransformChange,
-                onPencilClick = onPencilClick,
-                onMoveTo = onMoveTo,
-                onColorChange = onColorChange,
-            )
             SectionDivider()
-            TrackField(draft = draft, onPickAudio = onPickAudio)
-            SectionDivider()
-            // DS2 §3.6: waveform → boundary buttons → playback buttons →
-            // sliders, one block per step.
-            if (waveform != null && waveform.durationMs > 0) {
-                WaveformBlock(waveform, onWaveformAction)
-            } else {
-                Text(
-                    text = stringResource(R.string.editor_waveform_unavailable),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
+            // Band B — track field, waveform, boundary buttons (DS2 §3.6).
+            EditorBand(mid = true) {
+                TrackField(draft = draft, onPickAudio = onPickAudio)
+                Spacer(Modifier.height(ThemeTokens.editorSectionGapDp))
+                if (waveform != null && waveform.durationMs > 0) {
+                    WaveformBlock(waveform, onWaveformAction)
+                } else {
+                    Text(
+                        text = stringResource(R.string.editor_waveform_unavailable),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Spacer(Modifier.height(ThemeTokens.editorSectionGapDp))
+                BoundaryRow(
+                    startMs = waveform?.startMs ?: draft.startMs ?: 0L,
+                    endMs = waveform?.endMs ?: draft.endMs ?: 0L,
+                    onWaveformAction = onWaveformAction,
                 )
             }
-            BoundaryRow(
-                startMs = waveform?.startMs ?: draft.startMs ?: 0L,
-                endMs = waveform?.endMs ?: draft.endMs ?: 0L,
-                onWaveformAction = onWaveformAction,
-            )
             SectionDivider()
-            PlaybackRow(
-                playing = waveform?.previewPlaying == true,
-                playingSource = playingSource,
-                onWaveformAction = onWaveformAction,
-            )
+            // Band C — playback card.
+            EditorBand {
+                PlaybackRow(
+                    playing = waveform?.previewPlaying == true,
+                    playingSource = playingSource,
+                    onWaveformAction = onWaveformAction,
+                )
+            }
             SectionDivider()
-            ParamSliderColumns(draft, onFadeInChange, onFadeOutChange, onGainChange)
+            // Band D — the three param regulators.
+            EditorBand(mid = true) {
+                ParamSliderColumns(draft, onFadeInChange, onFadeOutChange, onGainChange)
+            }
             SectionDivider()
-            // DS4 §5.2: the second feedback location — the «Написать
+            // Band E — DS4 §5.2: the second feedback location — the «Написать
             // разработчику» settings row (§3) is the first.
-            FeedbackLink()
+            EditorBand {
+                FeedbackLink()
+            }
         }
         if (showPhotoSheet) {
             PhotoSheet(
@@ -326,174 +380,156 @@ private fun PreviewRow(
         photoTransform = draft.photoTransform,
     )
     // DS3 §3.1: all three elements share the row height — H = the preview
-    // height; every width derives from H through the grid cell proportion
-    // (preview — the tile proportion, tables — their cells). When the sum with
-    // the 16 dp side paddings and the 8 dp gaps overflows the screen, H
-    // shrinks and every proportion is kept.
+    // height; every width derives from H through the grid cell proportion.
+    // DS5 §2.2: the position grid and the colour grid are separate rounded
+    // cells with 6 dp gaps, so the total row width is a LINEAR function of H
+    // (total(H) = slope * H + b); when it overflows the screen, H shrinks and
+    // every proportion is kept.
     val cellAspect = geo.cellWidth / geo.cellHeight
     val rows = gridSpec.L
     val cols = gridSpec.S
-    val widthPerHeight = cellAspect * (1f + cols / rows.toFloat()) +
-        ThemeTokens.editorColorColumns.toFloat() /
-        ThemeTokens.editorColorSlots.toFloat()
-    val hFit =
-        (availableWidth - ThemeTokens.editorTightGapDp * ThemeTokens.editorTightGapCount) /
-            widthPerHeight
+    val gap = ThemeTokens.editorCellGridGapDp
+    val blockGap = ThemeTokens.editorTightGapDp
+    fun widthsAt(h: Dp): Dp {
+        val cellH = (h - gap * (rows - 1)) / rows
+        val square = (h - gap * (ThemeTokens.editorColorSlots - 1)) /
+            ThemeTokens.editorColorSlots
+        return h * cellAspect +
+            (cellH * cellAspect * cols + gap * (cols - 1)) +
+            (square * ThemeTokens.editorColorColumns +
+                gap * (ThemeTokens.editorColorColumns - 1)) +
+            blockGap * ThemeTokens.editorTightGapCount
+    }
+    val h0 = geo.previewHeight
+    val total0 = widthsAt(h0)
+    // Dp per 1 dp of height: the linear part of total(H) = slope * H + b.
+    val slope = (widthsAt(h0 + 1.dp) - total0).value
+    val hFit = (availableWidth - (total0 - h0 * slope)) / slope
     val rowHeight = minOf(geo.previewHeight, hFit)
     val previewWidth = rowHeight * cellAspect
+    val palette = LocalPalette.current
+    val cardShape = RoundedCornerShape(ThemeTokens.editorPreviewCardCornerDp)
     Row(verticalAlignment = Alignment.Top) {
-        TileView(
-            tile = previewTile,
-            position = position,
-            angle = angle,
-            unavailable = false,
-            photoImporter = photoImporter,
-            playback = null,
-            onTileTap = {},
-            onTileLongTap = {},
-            modifier = Modifier.width(previewWidth).height(rowHeight),
-            editing = true,
-            onNameChange = onNameChange,
-            onPencilClick = onPencilClick,
-            onTransformChange = onTransformChange,
-            // §3.2.1: the preview is a magnified grid tile — scale the fixed-dp
-            // content inset with the magnification so the framing crop matches
-            // the grid cell pixel-for-pixel at any L x S (UX2-E3).
-            contentInsetScale = previewWidth / geo.cellWidth,
-        )
+        // ICON1 §3.2: the preview card — 20 dp rounding, the mockup's
+        // top-down gradient fill and a 1 dp outline.
+        Box(
+            modifier = Modifier
+                .width(previewWidth)
+                .height(rowHeight)
+                .clip(cardShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(palette.editorPreviewTop, palette.editorPreviewBottom),
+                    ),
+                    cardShape,
+                )
+                .border(
+                    ThemeTokens.editorOutlineStrokeDp,
+                    palette.editorPreviewOutline,
+                    cardShape,
+                ),
+        ) {
+            TileView(
+                tile = previewTile,
+                position = position,
+                angle = angle,
+                unavailable = false,
+                photoImporter = photoImporter,
+                playback = null,
+                onTileTap = {},
+                onTileLongTap = {},
+                modifier = Modifier.fillMaxSize(),
+                editing = true,
+                onNameChange = onNameChange,
+                onPencilClick = onPencilClick,
+                onTransformChange = onTransformChange,
+                // §3.2.1: the preview is a magnified grid tile — scale the
+                // fixed-dp content inset with the magnification so the framing
+                // crop matches the grid cell pixel-for-pixel at any L x S
+                // (UX2-E3).
+                contentInsetScale = previewWidth / geo.cellWidth,
+            )
+        }
         Spacer(modifier = Modifier.width(ThemeTokens.editorTightGapDp))
-        SchemeTable(
+        PositionGrid(
             gridSpec = gridSpec,
             position = position,
-            tableHeight = rowHeight,
+            gridHeight = rowHeight,
             cellAspect = cellAspect,
             onMoveTo = onMoveTo,
         )
         Spacer(modifier = Modifier.width(ThemeTokens.editorTightGapDp))
-        ColorTable(
+        ColorGrid(
             selected = selected,
-            tableHeight = rowHeight,
+            gridHeight = rowHeight,
             onColorChange = onColorChange,
         )
     }
 }
 
 /**
- * DS3 §3.3: the colours — the same shared-border table as the position
- * scheme: 2 columns × 4 rows of square cells, column-major like the DS2 grid
- * (column 1 blue, pink, orange, grey; column 2 violet, teal, green, red),
- * every cell filled with its palette colour ([ThemePalette.frameColor]). The
- * selected cell carries a centred check — white on dark fills, dark on light
- * ones ([ThemeTokens.editorCheckTint], contrast ≥ 3:1). The table height
- * equals the row height, so the cells stay square.
+ * DS5 §2.2: the colours — eight separate rounded squares in a 2 × 4 grid
+ * (row 1 blue, violet; row 2 pink, teal; row 3 orange, green; row 4 grey, red)
+ * with 6 dp gaps and 12 dp rounding, every square filled with its palette
+ * colour ([ThemePalette.frameColor]). The selected square carries a centred
+ * check (ICON1b §4: white on the dark palette via
+ * [ThemePalette.editorColorCheckInk], [ThemeTokens.editorCheckTint] on the
+ * light one) and a light outline.
+ * The grid height equals the row height, so the squares stay square.
  */
 @Composable
-private fun ColorTable(
+private fun ColorGrid(
     selected: TileColor,
-    tableHeight: Dp,
-    onColorChange: (TileColor) -> Unit,
-) {
-    val cell = tableHeight / ThemeTokens.editorColorSlots
-    val tableW = cell * ThemeTokens.editorColorColumns
-    val lineColor = MaterialTheme.colorScheme.outline
-    val corner = RoundedCornerShape(ThemeTokens.editorTableCornerDp)
-    Box(
-        modifier = Modifier
-            .testTag("color_table")
-            .width(tableW)
-            .height(tableHeight)
-            .clip(corner)
-            .border(ThemeTokens.editorTableLineDp, lineColor, corner),
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            for (r in 0 until ThemeTokens.editorColorSlots) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(cell),
-                ) {
-                    for (c in 0 until ThemeTokens.editorColorColumns) {
-                        val color =
-                            TileColor.entries[c * ThemeTokens.editorColorSlots + r]
-                        ColorCell(
-                            color = color,
-                            cellSide = cell,
-                            selected = selected == color,
-                            onColorChange = onColorChange,
-                        )
-                    }
-                }
-            }
-        }
-        TableGridLines(
-            rows = ThemeTokens.editorColorSlots,
-            cols = ThemeTokens.editorColorColumns,
-        )
-    }
-}
-
-@Composable
-private fun RowScope.ColorCell(
-    color: TileColor,
-    cellSide: Dp,
-    selected: Boolean,
+    gridHeight: Dp,
     onColorChange: (TileColor) -> Unit,
 ) {
     val palette = LocalPalette.current
-    val description = stringResource(colorDescriptionRes(color))
-    Box(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .testTag("btn_color_${color.key}")
-            .semantics { contentDescription = description }
-            .background(palette.frameColor(color))
-            .clickable { onColorChange(color) },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) {
-            Icon(
-                imageVector = Icons.Filled.Check,
-                contentDescription = null,
-                tint = ThemeTokens.editorCheckTint(palette.frameColor(color)),
-                modifier = Modifier.size(
-                    ThemeTokens.editorColorCheckIconDp.coerceAtMost(
-                        cellSide * ThemeTokens.editorColorCheckIconScale,
-                    ),
-                ),
-            )
-        }
-    }
-}
-
-/**
- * DS3 §3.2/§3.3: the shared 1 dp grid lines of a table — verticals between
- * the columns and horizontals between the rows, drawn over the cells (the
- * outer border already frames the table). The canvas swallows no pointer
- * events, so the cells underneath stay clickable.
- */
-@Composable
-private fun BoxScope.TableGridLines(rows: Int, cols: Int) {
-    val lineColor = MaterialTheme.colorScheme.outline
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val lineW = ThemeTokens.editorTableLineDp.toPx()
-        for (c in 1 until cols) {
-            val x = c * size.width / cols
-            drawLine(
-                color = lineColor,
-                start = Offset(x, 0f),
-                end = Offset(x, size.height),
-                strokeWidth = lineW,
-            )
-        }
-        for (r in 1 until rows) {
-            val y = r * size.height / rows
-            drawLine(
-                color = lineColor,
-                start = Offset(0f, y),
-                end = Offset(size.width, y),
-                strokeWidth = lineW,
-            )
+    val gap = ThemeTokens.editorCellGridGapDp
+    val rows = ThemeTokens.editorColorSlots
+    val cols = ThemeTokens.editorColorColumns
+    val square = (gridHeight - gap * (rows - 1)) / rows
+    val shape = RoundedCornerShape(ThemeTokens.editorColorCornerDp)
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        for (r in 0 until rows) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                for (c in 0 until cols) {
+                    val color = TileColor.entries[c * rows + r]
+                    val fill = palette.frameColor(color)
+                    val isSelected = selected == color
+                    // Resolved here: the semantics lambda is not @Composable.
+                    val description = stringResource(colorDescriptionRes(color))
+                    val outline = if (isSelected) {
+                        ThemeTokens.editorColorSelectedOutline
+                    } else {
+                        Color.Transparent
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(square)
+                            .testTag("btn_color_${color.key}")
+                            .semantics { contentDescription = description }
+                            .clip(shape)
+                            .background(fill, shape)
+                            .border(ThemeTokens.editorOutlineStrokeDp, outline, shape)
+                            .clickable { onColorChange(color) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = palette.editorColorCheckInk
+                                    ?: ThemeTokens.editorCheckTint(fill),
+                                modifier = Modifier.size(
+                                    ThemeTokens.editorColorCheckIconDp.coerceAtMost(
+                                        square * ThemeTokens.editorColorCheckIconScale,
+                                    ),
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -510,110 +546,123 @@ private fun colorDescriptionRes(color: TileColor): Int = when (color) {
 }
 
 /**
- * DS3 §3.2: the position scheme — ONE rectangle divided by shared 1 dp
- * outline lines into L × S cells: no gaps, no per-cell rounding (the outer
- * contour is rounded [ThemeTokens.editorTableCornerDp]). The cell proportion
- * equals the main screen's tile proportion and the table height equals the
- * row height, so the cell width follows from the two. The number is centred
- * in its cell; the current position is tinted with
- * [ThemeTokens.editorSchemeCurrentAlpha] of onSurface (darkening on the light
- * theme, lightening on the dark one). A tap moves the tile there (the
- * activity applies
+ * DS5 §2.2: the position — a grid of separate L × S buttons (2 × 5 on the
+ * mockup) with 6 dp gaps, 8 dp rounding and a 1 dp outline; the cell
+ * proportion equals the main screen's tile proportion and the grid height
+ * equals the row height. The number is centred. ICON1 §3.2: every cell is
+ * filled with [ThemePalette.editorCellFill] and outlined with
+ * [ThemePalette.editorCellOutline]; the selected position gets the solid
+ * [ThemePalette.editorCellSelectedFill] fill and the accent outline. A tap
+ * moves the tile there (the activity applies
  * [io.github.alexolvin.partypad.domain.PositionMover]).
  */
 @Composable
-private fun SchemeTable(
+private fun PositionGrid(
     gridSpec: GridSpec,
     position: Int,
-    tableHeight: Dp,
+    gridHeight: Dp,
     cellAspect: Float,
     onMoveTo: (Int) -> Unit,
 ) {
     val rows = gridSpec.L
     val cols = gridSpec.S
-    val cellH = tableHeight / rows
-    val tableW = cellH * cellAspect * cols
-    val lineColor = MaterialTheme.colorScheme.outline
-    val corner = RoundedCornerShape(ThemeTokens.editorTableCornerDp)
-    Box(
-        modifier = Modifier
-            .testTag("scheme_table")
-            .width(tableW)
-            .height(tableHeight)
-            .clip(corner)
-            .border(ThemeTokens.editorTableLineDp, lineColor, corner),
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            for (row in 0 until rows) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(cellH),
-                ) {
-                    for (col in 0 until cols) {
-                        val index = gridSpec.tileIndexAt(row, col)
-                        SchemeCell(
-                            position1 = index + 1,
-                            current = index + 1 == position,
-                            onClick = { onMoveTo(index + 1) },
+    val gap = ThemeTokens.editorCellGridGapDp
+    val cellH = (gridHeight - gap * (rows - 1)) / rows
+    val cellW = cellH * cellAspect
+    val shape = RoundedCornerShape(ThemeTokens.editorPositionCornerDp)
+    val palette = LocalPalette.current
+    val accent = palette.accent
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        for (row in 0 until rows) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                for (col in 0 until cols) {
+                    val index = gridSpec.tileIndexAt(row, col)
+                    val current = index + 1 == position
+                    Box(
+                        modifier = Modifier
+                            .width(cellW)
+                            .height(cellH)
+                            .testTag("poscell_${index + 1}")
+                            .clip(shape)
+                            .background(
+                                if (current) {
+                                    palette.editorCellSelectedFill
+                                } else {
+                                    palette.editorCellFill
+                                },
+                                shape,
+                            )
+                            .border(
+                                ThemeTokens.editorOutlineStrokeDp,
+                                if (current) accent else palette.editorCellOutline,
+                                shape,
+                            )
+                            .clickable { onMoveTo(index + 1) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = (index + 1).toString(),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = ThemeTokens.editorSchemeNumberSp,
                         )
                     }
                 }
             }
         }
-        TableGridLines(rows = rows, cols = cols)
     }
 }
 
-/**
- * DS3 §3.2: one scheme cell — the number centred; the current position is
- * tinted with [ThemeTokens.editorSchemeCurrentAlpha] of onSurface.
- */
-@Composable
-private fun RowScope.SchemeCell(
-    position1: Int,
-    current: Boolean,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .testTag("poscell_$position1")
-            .background(
-                if (current) {
-                    MaterialTheme.colorScheme.onSurface.copy(
-                        alpha = ThemeTokens.editorSchemeCurrentAlpha,
-                    )
-                } else {
-                    Color.Transparent
-                },
-            )
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = position1.toString(),
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = ThemeTokens.editorSchemeNumberSp,
-        )
-    }
-}
-
-/** DS1 §2.4: the hairline between editor sections (outlineVariant). */
+/** ICON1 §3.1: the 1 dp divider line between the screen bands. */
 @Composable
 private fun SectionDivider() {
+    val palette = LocalPalette.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(ThemeTokens.editorDividerHeightDp)
-            .background(MaterialTheme.colorScheme.outlineVariant),
+            .background(palette.editorDivider),
     )
 }
 
-/** DS2 §3.5: the track field — 44 dp high, 16 sp text, the duration inside at
- *  its right, and the 44 dp accent-filled «Выбрать» button. No section header
- *  (§3.4). */
+/** ICON1 §3.1: one full-width screen band (A–E). The band colour reaches the
+ *  screen edges; the horizontal padding lives inside. [glow] paints the
+ *  purple radial glow at the band's top-centre edge (band A only), [mid]
+ *  selects the darker B/D band colour instead of A/C/E. */
+@Composable
+private fun EditorBand(
+    mid: Boolean = false,
+    glow: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val palette = LocalPalette.current
+    val band = if (mid) palette.editorBandMid else palette.editorBandTop
+    Box(modifier = Modifier.fillMaxWidth().background(band)) {
+        if (glow) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(palette.editorGlow, Color.Transparent),
+                        center = Offset(size.width / Tunables.halfDivisor, 0f),
+                        radius = size.width * ThemeTokens.editorGlowRadiusFraction,
+                    ),
+                )
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ThemeTokens.screenPaddingDp)
+                .padding(vertical = ThemeTokens.editorTightGapDp),
+        ) {
+            content()
+        }
+    }
+}
+
+/** DS5 §2.4: the track row — the field (56 dp, 12 dp rounding,
+ *  «нет трека» muted or the file name + the duration at its right) and the
+ *  same-height «Выбрать» button. ICON1 §3.2: the field fill is the mockup's
+ *  track-field colour and the button keeps the mockup's pick-button blue. */
 @Composable
 private fun TrackField(
     draft: EditorDraft,
@@ -624,13 +673,15 @@ private fun TrackField(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ThemeTokens.editorChipPadDp),
     ) {
+        // ICON1 §3.2: the field fill is the mockup's track-field colour,
+        // theme-aware in both palettes.
         Row(
             modifier = Modifier
                 .weight(1f)
                 .height(ThemeTokens.editorTrackFieldHeightDp)
                 .testTag("track_field")
                 .clip(RoundedCornerShape(ThemeTokens.editorFieldCornerDp))
-                .background(palette.fieldFill)
+                .background(palette.editorTrackFieldFill)
                 .padding(horizontal = ThemeTokens.editorChipPadDp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -657,14 +708,14 @@ private fun TrackField(
                 .testTag("btn_audio_pick")
                 .height(ThemeTokens.editorTrackFieldHeightDp)
                 .clip(RoundedCornerShape(ThemeTokens.editorFieldCornerDp))
-                .background(palette.accent)
+                .background(palette.editorPickFill)
                 .clickable(onClick = onPickAudio)
                 .padding(horizontal = ThemeTokens.editorSectionGapDp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = stringResource(R.string.editor_browse),
-                color = palette.accentOn,
+                color = palette.editorPickInk,
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -672,9 +723,11 @@ private fun TrackField(
 }
 
 /**
- * DS2 §3.7: the boundary buttons — the left pair (start) on the left half of
- * the row, the right pair (end) on the right half; every button is 48 dp high
- * and (half width − 8 dp gap) / 2 wide, the time label centred under its pair.
+ * DS5 §2.6: the boundary buttons — four EQUAL outlined buttons across the full
+ * width (64 dp high, 8 dp gaps, «‹ › ‹ ›»), the «Начало» label centred under
+ * the left pair and «Конец» under the right one. ICON1 §2: the labels use
+ * [TimeCode.formatTenths] — `M:SS.d` with the tenths digit ALWAYS present, so
+ * the 0.1 s nudge step is visible at every value («0:00.0», «0:20.0»).
  */
 @Composable
 private fun BoundaryRow(
@@ -682,85 +735,83 @@ private fun BoundaryRow(
     endMs: Long,
     onWaveformAction: (WaveformAction) -> Unit,
 ) {
-    Row(
+    val gap = ThemeTokens.editorNudgePairGapDp
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("editor_boundary_row"),
-        horizontalArrangement = Arrangement.spacedBy(ThemeTokens.editorNudgePairGapDp),
-    ) {
-        BoundaryPair(
-            modifier = Modifier.weight(1f),
-            tagPrefix = "btn_nudge_start",
-            groupTag = "waveform_group_start",
-            label = stringResource(R.string.editor_waveform_group_start),
-            timeText = TimeCode(startMs).format(),
-            timeTag = "waveform_start_time",
-            minusDescription = stringResource(R.string.editor_waveform_start_minus),
-            plusDescription = stringResource(R.string.editor_waveform_start_plus),
-            handle = WaveformHandle.START,
-            onWaveformAction = onWaveformAction,
-        )
-        BoundaryPair(
-            modifier = Modifier.weight(1f),
-            tagPrefix = "btn_nudge_end",
-            groupTag = "waveform_group_end",
-            label = stringResource(R.string.editor_waveform_group_end),
-            timeText = TimeCode(endMs).format(),
-            timeTag = "waveform_end_time",
-            minusDescription = stringResource(R.string.editor_waveform_end_minus),
-            plusDescription = stringResource(R.string.editor_waveform_end_plus),
-            handle = WaveformHandle.END,
-            onWaveformAction = onWaveformAction,
-        )
-    }
-}
-
-@Composable
-private fun BoundaryPair(
-    modifier: Modifier,
-    tagPrefix: String,
-    groupTag: String,
-    label: String,
-    timeText: String,
-    timeTag: String,
-    minusDescription: String,
-    plusDescription: String,
-    handle: WaveformHandle,
-    onWaveformAction: (WaveformAction) -> Unit,
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(groupTag),
-            horizontalArrangement = Arrangement.spacedBy(ThemeTokens.editorNudgePairGapDp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gap),
         ) {
             BoundaryButton(
-                tag = "${tagPrefix}_minus",
+                tag = "btn_nudge_start_minus",
                 icon = Icons.Filled.KeyboardArrowLeft,
-                description = minusDescription,
+                description = stringResource(R.string.editor_waveform_start_minus),
                 modifier = Modifier.weight(1f),
-                onClick = { onWaveformAction(WaveformAction.Nudge(handle, -1)) },
+                onClick = { onWaveformAction(WaveformAction.Nudge(WaveformHandle.START, -1)) },
             )
             BoundaryButton(
-                tag = "${tagPrefix}_plus",
+                tag = "btn_nudge_start_plus",
                 icon = Icons.Filled.KeyboardArrowRight,
-                description = plusDescription,
+                description = stringResource(R.string.editor_waveform_start_plus),
                 modifier = Modifier.weight(1f),
-                onClick = { onWaveformAction(WaveformAction.Nudge(handle, 1)) },
+                onClick = { onWaveformAction(WaveformAction.Nudge(WaveformHandle.START, 1)) },
+            )
+            BoundaryButton(
+                tag = "btn_nudge_end_minus",
+                icon = Icons.Filled.KeyboardArrowLeft,
+                description = stringResource(R.string.editor_waveform_end_minus),
+                modifier = Modifier.weight(1f),
+                onClick = { onWaveformAction(WaveformAction.Nudge(WaveformHandle.END, -1)) },
+            )
+            BoundaryButton(
+                tag = "btn_nudge_end_plus",
+                icon = Icons.Filled.KeyboardArrowRight,
+                description = stringResource(R.string.editor_waveform_end_plus),
+                modifier = Modifier.weight(1f),
+                onClick = { onWaveformAction(WaveformAction.Nudge(WaveformHandle.END, 1)) },
             )
         }
-        Spacer(modifier = Modifier.height(ThemeTokens.editorNudgePairGapDp))
-        Text(
-            text = "$label $timeText",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            modifier = Modifier.testTag(timeTag),
-        )
+        Spacer(modifier = Modifier.height(gap))
+        // UX7 §2: the «Начало»/«Конец» words are gone — the values stand alone,
+        // and the DURATION (End − Start, both quantized to the tenths the labels
+        // display, so the difference always matches the two labels) sits between
+        // them: bold, the same size, the theme text colour.
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = TimeCode(startMs).formatTenths(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("waveform_start_time"),
+            )
+            Text(
+                text = TimeCode(
+                    TimeCode(endMs).quantizedMs() - TimeCode(startMs).quantizedMs(),
+                ).formatTenths(),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("waveform_duration"),
+            )
+            Text(
+                text = TimeCode(endMs).formatTenths(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("waveform_end_time"),
+            )
+        }
     }
 }
 
@@ -779,7 +830,12 @@ private fun BoundaryButton(
             .testTag(tag)
             .height(ThemeTokens.editorNudgeButtonHeightDp)
             .clip(shape)
-            .border(ThemeTokens.editorOutlineStrokeDp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .background(palette.editorBandMid, shape)
+            .border(
+                ThemeTokens.editorOutlineStrokeDp,
+                palette.editorBoundaryOutline,
+                shape,
+            )
             .clickable(onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -794,11 +850,13 @@ private fun BoundaryButton(
 }
 
 /**
- * DS2 §3.8: the playback row — five equal-width 56 dp icon buttons in one row:
- * «С начала» (▏▶), «С указателя» (play_arrow), «Последние 4 с» (▶▕), «Стоп» and
- * «Сбросить» (restart_alt). Each carries a contentDescription and a long-press
- * tooltip with the same text; the button that started the running preview is
- * filled with the accent.
+ * DS5 §2.7 / UX8 §3: the playback row — ONE outlined 56 dp card (matching the
+ * Browse button) holding five evenly spread icons: «С начала» (▏▶),
+ * «С указателя» (play_arrow), «Последние 4 с» (▶▕), «Стоп» and «Сбросить»
+ * (restart_alt). Each carries a contentDescription and a long-press tooltip
+ * with the same text; the button that started the running preview is tinted
+ * with the accent, the rest stay onSurface. The separate «Сбросить» gap is
+ * gone — all five are equal.
  */
 @Composable
 private fun PlaybackRow(
@@ -806,66 +864,82 @@ private fun PlaybackRow(
     playingSource: PreviewSource?,
     onWaveformAction: (WaveformAction) -> Unit,
 ) {
-    // Row weight only counts on the Row's direct children; the buttons carry
-    // their width through PlaybackIconButton's modifier parameter, so weight
-    // never applied and the row collapsed to wrap-content width (DS2 §3.8).
-    // BoxWithConstraints derives the equal cell width explicitly instead.
-    BoxWithConstraints(
+    // ICON1 §3.2: ONE card holds the five icons evenly — the mockup's fill and
+    // outline; the playing button is tinted with the accent, the rest stay
+    // onSurface.
+    val palette = LocalPalette.current
+    val shape = RoundedCornerShape(ThemeTokens.editorFieldCornerDp)
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("editor_playback_row"),
+            .height(ThemeTokens.editorPlaybackCardHeightDp)
+            .testTag("editor_playback_row")
+            .clip(shape)
+            .background(palette.editorCardFill, shape)
+            .border(
+                ThemeTokens.editorOutlineStrokeDp,
+                palette.editorCardOutline,
+                shape,
+            ),
     ) {
-        val cellDp = (maxWidth - ThemeTokens.editorPlaybackGapDp * ThemeTokens.editorPlaybackGapCount) /
-            ThemeTokens.editorPlaybackButtonCount
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(ThemeTokens.editorPlaybackGapDp),
-        ) {
-            PlaybackIconButton(
-                tag = "btn_play_from_start",
-                iconVector = null,
-                iconRes = R.drawable.ic_editor_play_from_start,
-                description = stringResource(R.string.editor_pb_from_start),
-                active = playing && playingSource == PreviewSource.FROM_START,
-                modifier = Modifier.width(cellDp),
-                onClick = { onWaveformAction(WaveformAction.PlayFromStart) },
-            )
-            PlaybackIconButton(
-                tag = "btn_play_from_pointer",
-                iconVector = Icons.Filled.PlayArrow,
-                iconRes = 0,
-                description = stringResource(R.string.editor_pb_from_pointer),
-                active = playing && playingSource == PreviewSource.FROM_POINTER,
-                modifier = Modifier.width(cellDp),
-                onClick = { onWaveformAction(WaveformAction.PlayFromPointer) },
-            )
-            PlaybackIconButton(
-                tag = "btn_play_last4s",
-                iconVector = null,
-                iconRes = R.drawable.ic_editor_play_last4s,
-                description = stringResource(R.string.editor_pb_last4s),
-                active = playing && playingSource == PreviewSource.LAST4,
-                modifier = Modifier.width(cellDp),
-                onClick = { onWaveformAction(WaveformAction.PlayLast4s) },
-            )
-            PlaybackIconButton(
-                tag = "btn_play_stop",
-                iconVector = Icons.Filled.Stop,
-                iconRes = 0,
-                description = stringResource(R.string.editor_pb_stop),
-                active = false,
-                modifier = Modifier.width(cellDp),
-                onClick = { onWaveformAction(WaveformAction.StopPreview) },
-            )
-            PlaybackIconButton(
-                tag = "btn_reset_clip",
-                iconVector = Icons.Filled.RestartAlt,
-                iconRes = 0,
-                description = stringResource(R.string.editor_pb_reset),
-                active = false,
-                modifier = Modifier.width(cellDp),
-                onClick = { onWaveformAction(WaveformAction.ResetClip) },
-            )
+        Row(modifier = Modifier.fillMaxSize()) {
+            // The weight must sit on the Row's direct child; TooltipBox takes
+            // no modifier parameter, so each icon gets a weighted slot Box.
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                PlaybackIconButton(
+                    tag = "btn_play_from_start",
+                    iconVector = null,
+                    iconRes = R.drawable.ic_editor_play_from_start,
+                    description = stringResource(R.string.editor_pb_from_start),
+                    active = playing && playingSource == PreviewSource.FROM_START,
+                    modifier = Modifier.fillMaxSize(),
+                    onClick = { onWaveformAction(WaveformAction.PlayFromStart) },
+                )
+            }
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                PlaybackIconButton(
+                    tag = "btn_play_from_pointer",
+                    iconVector = Icons.Filled.PlayArrow,
+                    iconRes = 0,
+                    description = stringResource(R.string.editor_pb_from_pointer),
+                    active = playing && playingSource == PreviewSource.FROM_POINTER,
+                    modifier = Modifier.fillMaxSize(),
+                    onClick = { onWaveformAction(WaveformAction.PlayFromPointer) },
+                )
+            }
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                PlaybackIconButton(
+                    tag = "btn_play_last4s",
+                    iconVector = null,
+                    iconRes = R.drawable.ic_editor_play_last4s,
+                    description = stringResource(R.string.editor_pb_last4s),
+                    active = playing && playingSource == PreviewSource.LAST4,
+                    modifier = Modifier.fillMaxSize(),
+                    onClick = { onWaveformAction(WaveformAction.PlayLast4s) },
+                )
+            }
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                PlaybackIconButton(
+                    tag = "btn_play_stop",
+                    iconVector = Icons.Filled.Stop,
+                    iconRes = 0,
+                    description = stringResource(R.string.editor_pb_stop),
+                    active = false,
+                    modifier = Modifier.fillMaxSize(),
+                    onClick = { onWaveformAction(WaveformAction.StopPreview) },
+                )
+            }
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                PlaybackIconButton(
+                    tag = "btn_reset_clip",
+                    iconVector = Icons.Filled.RestartAlt,
+                    iconRes = 0,
+                    description = stringResource(R.string.editor_pb_reset),
+                    active = false,
+                    modifier = Modifier.fillMaxSize(),
+                    onClick = { onWaveformAction(WaveformAction.ResetClip) },
+                )
+            }
         }
     }
 }
@@ -882,11 +956,7 @@ private fun PlaybackIconButton(
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
-    val shape = RoundedCornerShape(ThemeTokens.editorFieldCornerDp)
-    val tint = if (active) palette.accentOn else palette.onSurface
-    // The caller passes an explicit cell width (DS2 §3.8). Row weight is a
-    // RowScope modifier and only counts on the Row's direct children, so the
-    // width is applied here, on the Box that carries the touch target.
+    val tint = if (active) palette.accent else palette.onSurface
     TooltipBox(
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         state = rememberTooltipState(),
@@ -894,10 +964,10 @@ private fun PlaybackIconButton(
     ) {
         Box(
             modifier = modifier
+                // DS5 §2.7: the touch target is the whole card-height strip,
+                // not just the glyph — five equal ≥ 48 dp buttons in one card.
+                .fillMaxHeight()
                 .testTag(tag)
-                .height(ThemeTokens.editorPlaybackButtonDp)
-                .clip(shape)
-                .background(if (active) palette.accent else Color.Transparent, shape)
                 .clickable(onClick = onClick)
                 .semantics { contentDescription = description },
             contentAlignment = Alignment.Center,
@@ -923,10 +993,25 @@ private fun PlaybackIconButton(
 
 /**
  * DS3 §3.6: the three regulators in ONE row — «Нарастание» 0–1 s, «Громкость»
- * −6…+6 dB, «Затухание» 0–5 s; each is slightly under a third of the row width
+ * −5…+10 dB (UX7 §4), «Затухание» 0–5 s; each is slightly under a third of the row width
  * (8 dp gaps). The label sits above the track; every change is persisted by
  * the activity on release (instant-save, §3.1.2 — no Save button).
  */
+/** ICON1b §2: the gain value text — the minus sign is U+2212 (the mockup's
+ *  «+» partner), not the ASCII hyphen the string resource formats. */
+@Composable
+private fun gainValueText(gainDbX10: Int): String =
+    if (gainDbX10 == Tunables.gainDefaultDbX10) {
+        stringResource(R.string.editor_gain_value_zero)
+    } else {
+        stringResource(
+            R.string.editor_gain_value,
+            gainDbX10 / Tunables.gainDbX10PerDb.toFloat(),
+        ).replace('-', MINUS_SIGN)
+    }
+
+private val MINUS_SIGN = '\u2212'
+
 @Composable
 private fun ParamSliderColumns(
     draft: EditorDraft,
@@ -934,12 +1019,27 @@ private fun ParamSliderColumns(
     onFadeOutChange: (Int) -> Unit,
     onGainChange: (Int) -> Unit,
 ) {
+    // UX7 §3: the volume regulator snaps to 0 dB inside ±0.5 dB
+    // ([GainSnap]) and fires ONE haptic tick on ENTERING the zone (the state
+    // tracks the raw finger value, so re-snapping inside the zone is silent).
+    val haptics: HapticFeedback = LocalHapticFeedback.current
+    var inZeroZone by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(ThemeTokens.editorTightGapDp)) {
         ParamRegulator(
             label = stringResource(R.string.editor_fade_in),
             valueText = stringResource(
                 R.string.editor_fade_value,
                 draft.fadeInMs / Tunables.msPerSecond.toFloat(),
+            ),
+            longestValueTexts = listOf(
+                stringResource(
+                    R.string.editor_fade_value,
+                    Tunables.fadeInMinMs / Tunables.msPerSecond.toFloat(),
+                ),
+                stringResource(
+                    R.string.editor_fade_value,
+                    Tunables.fadeInMaxMs / Tunables.msPerSecond.toFloat(),
+                ),
             ),
             value = draft.fadeInMs.toFloat(),
             valueRange = Tunables.fadeInMinMs.toFloat()..Tunables.fadeInMaxMs.toFloat(),
@@ -951,27 +1051,47 @@ private fun ParamSliderColumns(
         )
         ParamRegulator(
             label = stringResource(R.string.editor_volume),
-            valueText = if (draft.gainDbX10 == Tunables.gainDefaultDbX10) {
-                stringResource(R.string.editor_gain_value_zero)
-            } else {
-                stringResource(
-                    R.string.editor_gain_value,
-                    draft.gainDbX10 / Tunables.gainDbX10PerDb.toFloat(),
-                )
-            },
+            valueText = gainValueText(draft.gainDbX10),
+            longestValueTexts = listOf(
+                gainValueText(Tunables.gainMinDbX10),
+                gainValueText(Tunables.gainMaxDbX10),
+                gainValueText(Tunables.gainDefaultDbX10),
+            ),
             value = draft.gainDbX10.toFloat(),
             valueRange = Tunables.gainMinDbX10.toFloat()..Tunables.gainMaxDbX10.toFloat(),
             steps =
                 (Tunables.gainMaxDbX10 - Tunables.gainMinDbX10) / Tunables.gainStepDbX10 - 1,
             testTag = "slider_gain",
             modifier = Modifier.weight(1f),
-            onValueChange = { onGainChange(it.toInt()) },
+            onValueChange = { raw ->
+                val rawX10 = raw.toInt()
+                val inZone = GainSnap.inZeroZone(rawX10)
+                if (inZone && !inZeroZone) {
+                    // UX7 §3: ONE short tick on ENTERING the zero zone — the
+                    // Compose HapticFeedbackType.KeyboardTap maps to the
+                    // platform's short KEYBOARD_TAP vibration (the task's
+                    // «короткий тактильный отклик» via LocalHapticFeedback).
+                    haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                }
+                inZeroZone = inZone
+                onGainChange(GainSnap.snapDbX10(rawX10))
+            },
         )
         ParamRegulator(
             label = stringResource(R.string.editor_fade_out),
             valueText = stringResource(
                 R.string.editor_fade_value,
                 draft.fadeOutMs / Tunables.msPerSecond.toFloat(),
+            ),
+            longestValueTexts = listOf(
+                stringResource(
+                    R.string.editor_fade_value,
+                    Tunables.fadeOutMinMs / Tunables.msPerSecond.toFloat(),
+                ),
+                stringResource(
+                    R.string.editor_fade_value,
+                    Tunables.fadeOutMaxMs / Tunables.msPerSecond.toFloat(),
+                ),
             ),
             value = draft.fadeOutMs.toFloat(),
             valueRange = Tunables.fadeOutMinMs.toFloat()..Tunables.fadeOutMaxMs.toFloat(),
@@ -985,19 +1105,25 @@ private fun ParamSliderColumns(
 }
 
 /**
- * DS3 §3.6: one regulator — the label above, a
- * [ThemeTokens.editorRegulatorTrackHeightDp] high track with
- * [ThemeTokens.editorRegulatorTrackCornerDp] rounded ends (the inactive part
- * at [ThemeTokens.editorRegulatorInactiveAlpha] of the accent, the active
- * part in the accent) and a 56×36 dp thumb pill on top of the track carrying
- * the current value centred (14 sp, contrast ≥ 4.5:1). The whole track height
- * is the touch zone: a press or drag anywhere maps the finger x to the value,
- * snapped to the step grid.
+ * DS3 §3.6 / ICON1 §3.3: one regulator — the label above, a
+ * [ThemeTokens.editorRegulatorTrackHeightDp] high track that is ONE uniform
+ * ROUNDED RECTANGLE ([ThemeTokens.editorRegulatorTrackCornerDp] corners,
+ * [ThemePalette.editorSliderInactive]; UX7 §3 removed the filled accent part)
+ * and a DARK thumb INSIDE the track
+ * carrying the current value centred (14 sp light ink, contrast ≥ 4.5:1).
+ * ICON1b §2: the thumb width = the widest value text of the range
+ * ([longestValueTexts], measured) + [ThemeTokens.editorRegulatorThumbPadDp]
+ * on each side — one width for all positions, so the thumb never jumps;
+ * height = track − 2 × inset. At both extremes the thumb stays inside the
+ * track with the [ThemeTokens.editorRegulatorThumbInsetDp] gap left visible.
+ * The whole track height is the touch zone: a press or drag anywhere maps the
+ * finger x to the value, snapped to the step grid.
  */
 @Composable
 private fun ParamRegulator(
     label: String,
     valueText: String,
+    longestValueTexts: List<String>,
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int,
@@ -1008,6 +1134,7 @@ private fun ParamRegulator(
     val palette = LocalPalette.current
     val density = LocalDensity.current
     val onValueState = rememberUpdatedState(onValueChange)
+    val textMeasurer = rememberTextMeasurer()
     Column(modifier = modifier) {
         Text(
             text = label,
@@ -1024,32 +1151,61 @@ private fun ParamRegulator(
                 .testTag(testTag),
         ) {
             val trackW = maxWidth
-            val thumbW = ThemeTokens.editorRegulatorThumbWidthDp
+            // ICON1b §2: one width per slider — the widest value text of the
+            // range + the pad on each side, measured with the same font size
+            // as the value Text; constant across positions (no jumping).
+            // One style object shared by the value Text and the measurer: a
+            // bare TextStyle() here measured ~1 px/char narrower than the
+            // Text's effective style (which fills unspecified fields from
+            // LocalTextStyle), so the thumb came out ~7 px short of
+            // text + 2×8 dp. Every width-relevant field is concrete, so the
+            // merge in Text cannot change the layout width.
+            val lts = LocalTextStyle.current
+            val valueStyle = TextStyle(
+                fontFamily = lts.fontFamily ?: FontFamily.Default,
+                fontSize = ThemeTokens.editorRegulatorValueSp,
+                fontWeight = lts.fontWeight ?: FontWeight.Normal,
+                letterSpacing = lts.letterSpacing.takeUnless {
+                    it == TextUnit.Unspecified
+                } ?: 0.em,
+            )
+            val thumbWpx = remember(longestValueTexts, valueStyle) {
+                with(density) {
+                    val widest = longestValueTexts.maxOf {
+                        textMeasurer.measure(it, valueStyle).size.width.toFloat()
+                    }
+                    widest + ThemeTokens.editorRegulatorThumbPadDp.toPx() *
+                        ThemeTokens.editorRegulatorThumbPadSides
+                }
+            }
+            val thumbW = with(density) { thumbWpx.toDp() }
             val thumbH = ThemeTokens.editorRegulatorThumbHeightDp
+            val inset = ThemeTokens.editorRegulatorThumbInsetDp
             val span = valueRange.endInclusive - valueRange.start
             val frac = ((value - valueRange.start) / span).coerceIn(0f, 1f)
-            val travel = trackW - thumbW
-            val thumbX = thumbW / Tunables.halfDivisor + travel * frac
-            // The gesture lives on the Canvas: the thumb pill carries no pointer
+            // ICON1 §3.3: the thumb travels between the two insets, so at both
+            // extremes a narrow strip of the track stays visible.
+            val travel = trackW - thumbW - inset * ThemeTokens.editorRegulatorInsetSides
+            val thumbX = inset + travel * frac
+            // The gesture lives on the Canvas: the thumb carries no pointer
             // input, so a touch anywhere on the track reaches it. BoxWithConstraintsScope's
             // maxWidth is captured here — PointerInputScope cannot see it.
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(valueRange, steps, testTag, trackW) {
+                    .pointerInput(valueRange, steps, testTag, trackW, thumbWpx) {
                         val trackWpx = with(density) { trackW.toPx() }
-                        val thumbWpx = with(density) {
-                            ThemeTokens.editorRegulatorThumbWidthDp.toPx()
+                        val insetPx = with(density) {
+                            ThemeTokens.editorRegulatorThumbInsetDp.toPx()
                         }
                         /** Finger at [xPx] → the value under it, snapped to a step. */
                         fun mapXToValue(xPx: Float): Float {
-                            val travel = trackWpx - thumbWpx
+                            val travel = trackWpx - thumbWpx -
+                                insetPx * ThemeTokens.editorRegulatorInsetSides
                             if (travel <= 0f) return valueRange.start
-                            val cx = xPx.coerceIn(
-                                thumbWpx / Tunables.halfDivisor,
-                                trackWpx - thumbWpx / Tunables.halfDivisor,
-                            )
-                            val frac = (cx - thumbWpx / Tunables.halfDivisor) / travel
+                            val left = insetPx + thumbWpx / Tunables.halfDivisor
+                            val cx = xPx.coerceIn(left, trackWpx - left)
+                            val frac = (cx - left) / travel
                             val raw = valueRange.start +
                                 frac * (valueRange.endInclusive - valueRange.start)
                             val stepSize =
@@ -1072,45 +1228,30 @@ private fun ParamRegulator(
                     },
             ) {
                 val r = ThemeTokens.editorRegulatorTrackCornerDp.toPx()
+                // UX7 §3: the filled (accent) part of the track is gone — all
+                // three regulators draw ONE uniform rounded rectangle in both
+                // themes; the dark thumb carries the value.
                 drawRoundRect(
-                    color = palette.accent.copy(
-                        alpha = ThemeTokens.editorRegulatorInactiveAlpha,
-                    ),
+                    color = palette.editorSliderInactive,
                     cornerRadius = CornerRadius(r, r),
                 )
-                val activeW = (thumbW.toPx() / Tunables.halfDivisor +
-                    travel.toPx() * frac).coerceIn(0f, size.width)
-                val ar = r.coerceAtMost(activeW / Tunables.halfDivisor)
-                drawRoundRect(
-                    color = palette.accent,
-                    size = Size(activeW, size.height),
-                    cornerRadius = CornerRadius(ar, ar),
-                )
             }
-            // The thumb pill: the value text carries ≥ 4.5:1 against it
-            // (onSurface on surface).
+            // ICON1 §3.3: the dark thumb inside the track — the light value
+            // text on it keeps ≥ 4.5:1 in both themes.
             Box(
                 modifier = Modifier
-                    .offset(
-                        x = thumbX - thumbW / Tunables.halfDivisor,
-                        y = (ThemeTokens.editorRegulatorTrackHeightDp - thumbH) /
-                            Tunables.halfDivisor,
-                    )
+                    .offset(x = thumbX, y = inset)
                     .width(thumbW)
                     .height(thumbH)
                     .clip(RoundedCornerShape(ThemeTokens.editorRegulatorThumbCornerDp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(
-                        ThemeTokens.editorTableLineDp,
-                        MaterialTheme.colorScheme.outlineVariant,
-                        RoundedCornerShape(ThemeTokens.editorRegulatorThumbCornerDp),
-                    ),
+                    .background(palette.editorSliderThumb)
+                    .testTag("${testTag}_thumb"),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = valueText,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = ThemeTokens.editorRegulatorValueSp,
+                    color = palette.editorSliderValueInk,
+                    style = valueStyle,
                     maxLines = 1,
                 )
             }

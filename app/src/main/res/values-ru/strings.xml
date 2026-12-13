@@ -55,7 +55,11 @@
     <string name="settings_backup_error_invalid">Файл не является резервной копией PartyPad</string>
     <string name="settings_backup_error_newer">Файл создан более новой версией PartyPad</string>
     <string name="settings_backup_error_too_large">Архив слишком большой</string>
+    <string name="settings_backup_error_no_access">Нет доступа к файлу — выберите его заново, чтобы обновить доступ</string>
+    <string name="settings_backup_error_not_found">Файл не найден — он мог быть перемещён или удалён</string>
+    <string name="settings_backup_error_no_space">Недостаточно места для записи файла</string>
     <string name="settings_backup_error_io">Не удалось прочитать или записать файлы</string>
+    <string name="settings_backup_grant_access">Выдать доступ ко всем файлам</string>
 
     <!-- Tile badges (3.2) -->
     <string name="no_track">нет трека</string>
@@ -101,8 +105,6 @@
     <string name="editor_waveform_end_minus">Конец −0.1 с</string>
     <string name="editor_waveform_end_plus">Конец +0.1 с</string>
     <!-- DS2 §3.7: подписи пар границ с временем под каждой парой -->
-    <string name="editor_waveform_group_start">Начало</string>
-    <string name="editor_waveform_group_end">Конец</string>
     <string name="editor_waveform_unavailable">Волновая форма недоступна</string>
     <string name="editor_waveform_handle_start">Ручка начала</string>
     <string name="editor_waveform_handle_end">Ручка конца</string>
@@ -113,8 +115,8 @@
     <string name="editor_fade_out">Затухание</string>
     <string name="editor_volume">Громкость</string>
     <string name="editor_fade_value">%1$.1f с</string>
-    <string name="editor_gain_value">%1$+.1f dB</string>
-    <string name="editor_gain_value_zero">0 dB</string>
+    <string name="editor_gain_value">%1$+.1f</string>
+    <string name="editor_gain_value_zero">0</string>
     <string name="main_title">Party Pad</string>
     <string name="tile_stop_button">Остановить</string>
     <string name="editor_browse">Выбрать</string>

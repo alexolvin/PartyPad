@@ -47,7 +47,11 @@
     <string name="settings_backup_error_invalid">Questo file non è un backup di PartyPad</string>
     <string name="settings_backup_error_newer">File creato da una versione più recente di PartyPad</string>
     <string name="settings_backup_error_too_large">L\'archivio è troppo grande</string>
+    <string name="settings_backup_error_no_access">Nessun accesso al file — selezionalo di nuovo</string>
+    <string name="settings_backup_error_not_found">File non trovato: potrebbe essere stato spostato o eliminato</string>
+    <string name="settings_backup_error_no_space">Spazio insufficiente per scrivere il file</string>
     <string name="settings_backup_error_io">Impossibile leggere o scrivere i file</string>
+    <string name="settings_backup_grant_access">Concedere l\'accesso a tutti i file</string>
     <string name="no_track">senza traccia</string>
     <string name="unavailable">non disponibile</string>
     <string name="track_unavailable_toast">Traccia non disponibile — apri l\'editor</string>
@@ -82,8 +86,6 @@
     <string name="editor_waveform_start_plus">Inizio +0.1 s</string>
     <string name="editor_waveform_end_minus">Fine −0.1 s</string>
     <string name="editor_waveform_end_plus">Fine +0.1 s</string>
-    <string name="editor_waveform_group_start">Inizio</string>
-    <string name="editor_waveform_group_end">Fine</string>
     <string name="editor_waveform_unavailable">Forma d\'onda non disponibile</string>
     <string name="editor_waveform_handle_start">Maniglia iniziale</string>
     <string name="editor_waveform_handle_end">Maniglia finale</string>
@@ -92,8 +94,8 @@
     <string name="editor_fade_out">Dissolvenza in uscita</string>
     <string name="editor_volume">Volume</string>
     <string name="editor_fade_value">%1$.1f s</string>
-    <string name="editor_gain_value">%1$+.1f dB</string>
-    <string name="editor_gain_value_zero">0 dB</string>
+    <string name="editor_gain_value">%1$+.1f</string>
+    <string name="editor_gain_value_zero">0</string>
     <string name="main_title">Party Pad</string>
     <string name="tile_stop_button">Ferma</string>
     <string name="editor_browse">Sfoglia</string>

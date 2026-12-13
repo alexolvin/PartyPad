@@ -16,11 +16,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,6 +85,7 @@ import io.github.alexolvin.partypad.ui.theme.LocalPalette
 import java.io.File
 import kotlin.math.max
 import kotlin.math.min
+
 
 /**
  * The single tile component (UX2 §3.2.1 / gate G9, DS1 §1.5): the grid AND the
@@ -174,6 +176,7 @@ fun TileView(
             modifier = Modifier
                 .fillMaxSize()
                 .posTag(position, "tile")
+                .ux8Layer(position, "tile")
                 .then(
                     if (onTileMeasured != null) {
                         Modifier.onGloballyPositioned { coords ->
@@ -196,7 +199,12 @@ fun TileView(
                     contentDescription = tileDesc
                 }
                 .clip(RoundedCornerShape(ThemeTokens.tileCornerRadiusDp))
-                .background(MaterialTheme.colorScheme.surface),
+                // ICON1 §3.2: the editor preview card carries the mockup's own
+                // gradient + outline, so the tile surface must not cover it.
+                .background(
+                    if (editing) Color.Transparent
+                    else MaterialTheme.colorScheme.surface,
+                ),
         ) {
             tile?.let {
                 TileContent(
@@ -206,16 +214,20 @@ fun TileView(
                 )
             }
             // DS1 §1.5: the flat 2 dp colour frame, drawn over the content so
-            // the tile colour stays visible at every angle (T-P2-4).
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .border(
-                        ThemeTokens.tileBorderDp,
-                        border,
-                        RoundedCornerShape(ThemeTokens.tileCornerRadiusDp),
-                    ),
-            )
+            // the tile colour stays visible at every angle (T-P2-4). ICON1
+            // §3.2: while editing, the preview card shows its own 1 dp outline
+            // per the mockup — the tile frame would cover it.
+            if (!editing) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .border(
+                            ThemeTokens.tileBorderDp,
+                            border,
+                            RoundedCornerShape(ThemeTokens.tileCornerRadiusDp),
+                        ),
+                )
+            }
             if (editing) {
                 PencilChip(onClick = onPencilClick, modifier = Modifier.align(Alignment.TopEnd))
             }
@@ -348,8 +360,16 @@ private fun TileContent(
         // the tile entirely and the tile shape crops the excess — no background
         // pixels inside the frame at any angle. The zoom stays off the caption
         // and the scrim: they anchor to the tile edges and rotate with it.
+        // UX7 §1: the exact max/min ratio left the rotated layer FLUSH with the
+        // tile's short edge — rasterization antialiases that seam and the page
+        // background bleeds through as a strip at 90/270. The margin pushes the
+        // layer Tunables.tileCoverMarginPx past each edge; the tile shape crops
+        // the excess.
         val coverScale = if (swap) {
-            max(wPx, hPx).toFloat() / min(wPx, hPx)
+            maxOf(
+                (wPx + Tunables.tileCoverMarginPx).toFloat() / hPx,
+                (hPx + Tunables.tileCoverMarginPx).toFloat() / wPx,
+            )
         } else {
             1f
         }
@@ -365,11 +385,16 @@ private fun TileContent(
         // edge instead of overflowing it.
         val capW = if (swap) hPx else wPx
         val capH = if (swap) wPx else hPx
+        // UX9 §2: the scrim depth is nameScrimFraction of the TILE height at
+        // every angle (DS1 §1.5); at 90/270 the tile height is capW (the
+        // caption box width), so the fraction rides capW there.
+        val scrimDepthPx = ThemeTokens.nameScrimFraction * (if (swap) capW else capH)
         val nameW = (capW - insetPx).toInt()
         val nameH = (capH - insetPx).toInt()
         Box(
             modifier = Modifier
                 .posTag(position, "content")
+                .ux8Layer(position, "content")
                 .semantics { this[TileSemantics.contentAngle] = angle }
                 .fillMaxSize()
                 .rotate(angle.toFloat()),
@@ -381,6 +406,7 @@ private fun TileContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .ux8Layer(position, "photoBox")
                     .graphicsLayer {
                         scaleX = coverScale
                         scaleY = coverScale
@@ -400,6 +426,7 @@ private fun TileContent(
                         modifier = Modifier
                             .fillMaxSize()
                             .posTag(position, "photo")
+                            .ux8Layer(position, "photo")
                             // §3.2.5: the stored normalised framing, centred zoom +
                             // offset relative to the content box — identical in the
                             // grid and the editor at any tile size/angle. The offset
@@ -439,8 +466,9 @@ private fun TileContent(
                     // silhouette tint so the typed name keeps 4.5:1 (U1-2).
                     Placeholder(
                         tile,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().ux8Layer(position, "placeholder"),
                         inkOverride = if (editing) LocalPalette.current.onSurface else null,
+                        editing = editing,
                     )
                 }
             }
@@ -448,27 +476,52 @@ private fun TileContent(
         // DS3 §2.3: the scrim and caption live in their own rotated layer, laid
         // out in the swapped box (centre-aligned so the rotation keeps the cell
         // footprint); at 0/180 the box equals the cell and nothing changes.
+        // UX9 §1: requiredSize, not size — at 90/270 the parent's tight
+        // constraints clamp `.size()` down to min(w,h)×min(w,h), leaving
+        // |w−h|/2 px uncovered strips; requiredSize always takes the given
+        // size regardless of the incoming constraints (the tile shape crops
+        // the excess).
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .size(with(density) { capW.toDp() }, with(density) { capH.toDp() })
+                .ux8Layer(position, "caption")
+                .requiredSize(with(density) { capW.toDp() }, with(density) { capH.toDp() })
                 .rotate(angle.toFloat()),
         ) {
             // DS1 §1.5: the bottom scrim — transparent → black 60% over the
             // bottom 40% of the tile height; the caption draws over it and
-            // rotates with the content like every other tile element.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(ThemeTokens.nameScrimFraction)
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = ThemeTokens.nameGradientAlpha),
+            // rotates with the content like every other tile element. ICON1
+            // §3.2 skipped the scrim while editing; ICON1b §1 restores it for
+            // a bound photo (white name on the darkening) — without a photo
+            // the card gradient stays clean and the ink follows the palette.
+            if (!editing || tile.photoPath != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        // UX9 §2: the depth is nameScrimFraction × the TILE
+                        // height at every angle — fillMaxHeight would take the
+                        // fraction of the caption box height, which at 90/270
+                        // is the tile width (0.4×480 = 192 px instead of
+                        // 0.4×719 = 288 px in the 6-tile grid). requiredHeight,
+                        // not height: the caption box's own constraints clamp
+                        // `.height()` the same way they clamp the caption's
+                        // `.size()` (R3 measured 224 instead of 274 at 90° in
+                        // the 3×4 grid, tile 224×684); the tile shape crops
+                        // any excess past the tile edge.
+                        .requiredHeight(with(density) { scrimDepthPx.toDp() })
+                        .align(Alignment.BottomCenter)
+                        .ux8Layer(position, "scrim")
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                ThemeTokens.nameScrimMidStop to Color.Black
+                                    .copy(alpha = ThemeTokens.nameScrimMidAlpha),
+                                1f to Color.Black.copy(alpha =
+                                    ThemeTokens.nameGradientAlpha),
+                            ),
                         ),
-                    ),
-            )
+                )
+            }
             if (editing) {
                 EditableNameLabel(
                     name = tile.name,
@@ -476,6 +529,14 @@ private fun TileContent(
                     contentH = nameH,
                     chromeScale = contentInsetScale,
                     circleColor = palette.frameColor(tile.color),
+                    // ICON1b §1: white on the restored scrim (photo bound),
+                    // palette ink on the bare card gradient — the light theme
+                    // gets dark ink there, ≥ 4.5:1 over the card.
+                    ink = if (tile.photoPath != null) {
+                        Color.White
+                    } else {
+                        palette.onSurface
+                    },
                     onNameChange = onNameChange,
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
@@ -487,7 +548,7 @@ private fun TileContent(
                     position = position,
                     chromeScale = contentInsetScale,
                     circleColor = palette.frameColor(tile.color),
-                    modifier = Modifier.align(Alignment.BottomStart),
+                    modifier = Modifier.align(Alignment.BottomStart).ux8Layer(position, "nameRow"),
                 )
                 if (tile.audioUri == null) {
                     // DS1 §1.5: the muted music-off mark on a track-less tile
@@ -510,7 +571,9 @@ private fun TileContent(
     }
 }
 
-/** §3.2.3: the pencil chip that opens the photo sheet (≥ 48 dp touch). */
+/** §3.2.3 / DS5 §2.2: the pencil — a round dark 48 dp button in the top-right
+ *  corner that opens the photo sheet (the 4 dp padding keeps the touch target
+ *  at ≥ 48 dp on top of the visible circle). */
 @Composable
 private fun PencilChip(onClick: () -> Unit, modifier: Modifier = Modifier) {
     // E5: the description lives on the clickable box (the focusable a11y node,
@@ -523,7 +586,7 @@ private fun PencilChip(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .semantics { contentDescription = description }
             .padding(ThemeTokens.editorPencilPadDp)
             .size(ThemeTokens.iconButtonTouchDp)
-            .clip(RoundedCornerShape(ThemeTokens.tileCornerRadiusDp))
+            .clip(CircleShape)
             .background(ThemeTokens.badgeBackground)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -547,19 +610,28 @@ private fun Placeholder(
     tile: Tile,
     modifier: Modifier = Modifier,
     inkOverride: Color? = null,
+    editing: Boolean = false,
 ) {
     val palette = LocalPalette.current
     val border = palette.frameColor(tile.color)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
-        modifier = modifier.background(
-            Brush.verticalGradient(
-                listOf(
-                    ThemeTokens.lighten(border, ThemeTokens.placeholderTopLightShift),
-                    border,
-                ),
-            ),
+        modifier = modifier.then(
+            // ICON1 §3.2: the tint gradient is the grid tile's look; while
+            // editing, the preview card's own gradient shows through instead.
+            if (editing) {
+                Modifier
+            } else {
+                Modifier.background(
+                    Brush.verticalGradient(
+                        listOf(
+                            ThemeTokens.lighten(border, ThemeTokens.placeholderTopLightShift),
+                            border,
+                        ),
+                    ),
+                )
+            },
         ),
     ) {
         Icon(
@@ -651,7 +723,13 @@ private fun TrackBadge(
  *  [chromeScale] (the editor preview magnification) scales the inset and the
  *  chosen size so the caption keeps the same proportions at any magnification. */
 @Composable
-private fun fitNameSp(name: String, contentW: Int, contentH: Int, chromeScale: Float): TextUnit {
+private fun fitNameSp(
+    name: String,
+    contentW: Int,
+    contentH: Int,
+    chromeScale: Float,
+    weight: FontWeight = FontWeight.Medium,
+): TextUnit {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // The reserved caption chrome: inset, circle, gap, inset (the row padding
@@ -673,12 +751,13 @@ private fun fitNameSp(name: String, contentW: Int, contentH: Int, chromeScale: F
         for (s in maxSp downTo minSp step step) {
             val result = measurer.measure(
                 text = AnnotatedString(name),
-                // The caption draws with Medium weight (DS1): measure with the
+                // The caption draws with the caller's weight (DS1: Medium on
+                // the grid, DS5 §2.2: Bold on the editor): measure with the
                 // same weight, or the wider drawn glyphs overflow the box the
                 // measurement deemed safe (T-P2-3 / NameFitTest).
                 style = TextStyle(
                     fontSize = (s * chromeScale).sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = weight,
                 ),
                 maxLines = 1,
                 softWrap = false,
@@ -707,14 +786,19 @@ private fun NameLabel(
     circleColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    if (name.isEmpty()) return
-    val fitSp = fitNameSp(name, contentW, contentH, chromeScale)
+    // UX7 §4a: the colour dot shows ALWAYS — an empty name hides only the text,
+    // never the circle (the old early-return dropped the whole caption row).
+    val hasName = name.isNotEmpty()
+    val fitSp =
+        if (hasName) fitNameSp(name, contentW, contentH, chromeScale)
+        else ThemeTokens.nameFontMinSp
     var overflow by remember { mutableStateOf(false) }
     CaptionRow(
         chromeScale = chromeScale,
         modifier = modifier,
         circleColor = circleColor,
         content = {
+            if (!hasName) return@CaptionRow
             Text(
                 text = name,
                 color = ThemeTokens.badgeOnBackground,
@@ -737,10 +821,10 @@ private fun NameLabel(
 }
 
 /**
- * §3.2.4: the name typed directly on the preview — a text field on the tile
- * caption (circle + field), same font and inset as [NameLabel]; empty shows the
- * «Имя»/«Name» placeholder. The activity owns the limit and the debounced write
- * (§3.1.2).
+ * §3.2.4 / DS5 §2.2: the name typed directly on the preview — a text field on
+ * the tile caption (circle + field), same inset as [NameLabel] but BOLD and
+ * large per the owner's mockup; empty shows the «Имя»/«Name» placeholder. The
+ * activity owns the limit and the debounced write (§3.1.2).
  */
 @Composable
 private fun EditableNameLabel(
@@ -749,6 +833,7 @@ private fun EditableNameLabel(
     contentH: Int,
     chromeScale: Float,
     circleColor: Color,
+    ink: Color,
     onNameChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -757,6 +842,7 @@ private fun EditableNameLabel(
         contentW,
         contentH,
         chromeScale,
+        weight = FontWeight.Bold,
     )
     CaptionRow(
         chromeScale = chromeScale,
@@ -768,19 +854,22 @@ private fun EditableNameLabel(
                 onValueChange = { onNameChange(NameLimit.truncate(it)) },
                 textStyle = TextStyle(
                     fontSize = fitSp,
-                    color = ThemeTokens.badgeOnBackground,
-                    fontWeight = FontWeight.Medium,
+                    color = ink,
+                    fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Start,
                 ),
-                cursorBrush = SolidColor(ThemeTokens.badgeOnBackground),
+                cursorBrush = SolidColor(ink),
                 decorationBox = { inner ->
                     if (name.isEmpty()) {
-                        // U1-2: full-strength white — a dimmed placeholder over
+                        // U1-2: full-strength ink — a dimmed placeholder over
                         // the scrim fell below the 4.5 text threshold.
                         Text(
                             text = placeholderName(),
-                            color = ThemeTokens.badgeOnBackground,
-                            style = TextStyle(fontSize = fitSp),
+                            color = ink,
+                            style = TextStyle(
+                                fontSize = fitSp,
+                                fontWeight = FontWeight.Bold,
+                            ),
                         )
                     }
                     inner()
@@ -848,3 +937,24 @@ internal fun PositionBadge(
 
 private fun Modifier.posTag(position: Int, kind: String): Modifier =
     this.composeTestTag(kind + "_" + position)
+
+/**
+ * UX8 §1: diagnostic layer measurement (debug/preview only — the probe hook is
+ * null in release, so this is a no-op there). Reports the layer's LAYOUT size
+ * and window position through [TileLayoutProbe]; see the hook doc for why the
+ * rotated/zoomed footprints are derived from these numbers in the report.
+ */
+private fun Modifier.ux8Layer(position: Int, layer: String): Modifier {
+    val hook = TileLayoutProbe.onLayer ?: return this
+    return this.onGloballyPositioned { coords ->
+        val loc = coords.localToWindow(Offset.Zero)
+        hook(
+            position,
+            layer,
+            coords.size.width,
+            coords.size.height,
+            loc.x.toInt(),
+            loc.y.toInt(),
+        )
+    }
+}

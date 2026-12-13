@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_orientation_title">Ориентация</string>
+    <string name="debug_orientation_content">содержимое: %1$d°</string>
+    <string name="debug_demo_seed_title">Демо-состояние</string>
+    <string name="debug_demo_seed_with_photos">с фото</string>
+    <string name="debug_demo_seed_no_photos">без фото</string>
+</resources>

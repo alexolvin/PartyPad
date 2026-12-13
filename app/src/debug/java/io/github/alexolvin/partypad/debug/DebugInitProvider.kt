@@ -10,6 +10,7 @@ import io.github.alexolvin.partypad.audio.PlaybackEngine
 import io.github.alexolvin.partypad.audio.PlaybackEventObserverProvider
 import io.github.alexolvin.partypad.audio.RenderersFactoryProvider
 import io.github.alexolvin.partypad.diag.DiagnosticsShare
+import io.github.alexolvin.partypad.ui.main.DemoSeedUiProvider
 import io.github.alexolvin.partypad.ui.main.OrientationDebugUiProvider
 import io.github.alexolvin.partypad.ui.main.OrientationSourceProvider
 
@@ -41,12 +42,16 @@ class DebugInitProvider : ContentProvider() {
         // so physical rotation drives the tiles and the inject buttons stay a pin.
         OrientationSourceProvider.factoryFor = { DebugOrientationSource(it) }
         OrientationDebugUiProvider.section = { OrientationDebugSection() }
+        // UX8 §1: «Демо-состояние» section — re-seed with/without photos.
+        DemoSeedUiProvider.section = { DemoSeedSection() }
         // WP4 §3a: live waveform window readback for the T-UX5-3a checks.
         DebugWaveformProbe.install()
         // DS1 §3.1: the demo-tile auto-seed for real-run visual captures
         // (real debug app only; skips the instrumented process, once per
         // install — `clear_data` re-arms it).
         DebugDemoSeed.install(appContext)
+        // UX8 §1: tile-layer measurement logger for the rotation diagnosis.
+        TileLayoutProbeLog.install()
         return true
     }
 
