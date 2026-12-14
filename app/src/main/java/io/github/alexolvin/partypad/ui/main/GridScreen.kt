@@ -3,6 +3,9 @@ package io.github.alexolvin.partypad.ui.main
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,19 +18,25 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,7 +44,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -45,9 +56,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import io.github.alexolvin.partypad.R
 import io.github.alexolvin.partypad.config.AppBackground
 import io.github.alexolvin.partypad.config.ThemeTokens
+import io.github.alexolvin.partypad.domain.GridPaging
 import io.github.alexolvin.partypad.domain.GridSpec
 import io.github.alexolvin.partypad.domain.PlaybackUiState
 import io.github.alexolvin.partypad.domain.Tile
@@ -79,11 +92,27 @@ import io.github.alexolvin.partypad.ui.theme.LocalPalette
  *
  * The tile itself is [io.github.alexolvin.partypad.ui.tile.TileView] — the
  * single tile component shared with the editor preview (UX2 §3.2.1, gate G9).
+ *
+ * PGN1: [pages] is the configured page count (settings stepper, 1..5); the
+ * store window is split into pages of `spec.N = L*S` tiles each, switched by
+ * a whole-screen horizontal swipe ([HorizontalPager]) with a dots indicator
+ * at the bottom. Page 0 shows the first `L*S` tiles, page 1 the next, and so
+ * on; a single-page setup hides the indicator entirely.
+ *
+ * PGN2 (owner 2026-12-13): [pageNames] are the per-page display names — the
+ * top-bar title shows the current page's name, or the app title («Party Pad»)
+ * when the page is not renamed; a long press on the title opens the rename
+ * dialog and [onPageNameSet] stores the name (an empty name resets it). The
+ * names are display-only: they never count as tile data and never block a
+ * page-count reduction. The dots indicator hugs the tiles' bottom edge one
+ * 4 dp below them (PGN3, owner 2026-12-14), not the screen edge.
  */
 @Composable
 fun GridScreen(
     spec: GridSpec,
     tiles: List<Tile>,
+    pages: Int,
+    pageNames: List<String>,
     angle: Int,
     unavailableIds: Set<String>,
     photoImporter: PhotoImporter,
@@ -92,6 +121,9 @@ fun GridScreen(
     onSettingsClick: () -> Unit,
     onTileTap: (Tile) -> Unit,
     onTileLongTap: (Tile) -> Unit,
+    // PLAY1 §1: the round button over a playing tile pauses / resumes the clip.
+    onPlayPause: (Tile) -> Unit,
+    onPageNameSet: (Int, String) -> Unit,
 ) {
     val palette = LocalPalette.current
     val bg = AppBackground.fromKey(bgKey)
@@ -128,18 +160,138 @@ fun GridScreen(
             )
         }
         Column(modifier = Modifier.fillMaxSize()) {
+            // PGN1: the store window is split into swipable pages of L*S tiles;
+            // a single-page setup is a plain grid (a one-page pager cannot swipe).
+            val pageCount = GridPaging.clampPages(pages)
+            val pagerState = rememberPagerState(pageCount = { pageCount })
+            val pagerScope = rememberCoroutineScope()
+            // A page-count reduction can leave the pager past the last page.
+            LaunchedEffect(pageCount) {
+                if (pagerState.currentPage >= pageCount) {
+                    pagerState.scrollToPage(pageCount - 1)
+                }
+            }
+            // PGN2: the title shows the current page's name; a long press
+            // renames it in a dialog (an empty name resets to the app title).
+            val currentPage = pagerState.currentPage
+            val currentPageName = pageNames.getOrNull(currentPage).orEmpty()
+            var renameDialog by remember { mutableStateOf(false) }
+            var renameText by remember { mutableStateOf("") }
             TopBar(
+                title = currentPageName.takeIf { it.isNotBlank() }
+                    ?: stringResource(R.string.main_title),
+                onTitleLongClick = {
+                    renameText = currentPageName
+                    renameDialog = true
+                },
                 onSettingsClick = onSettingsClick,
                 foreground = titleInk,
                 // DS4 §4.4: soft tint under the title row, over the picture.
                 overlayInk = if (bg is AppBackground.Image) imageInk else null,
             )
-            Grid(
-                spec, tiles, angle, unavailableIds,
-                photoImporter, playback, onTileTap, onTileLongTap,
-                bottomGapDp = bottomGapDp,
-                sideGapDp = sideGapDp,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+            // PGN3 (owner 2026-12-14): the dot row hugs the tiles — one
+            // gridPageDotsBottomDp below the tiles' bottom edge, and the same
+            // gap keeps it off the screen edge; the reserve lifts the tiles
+            // only when the bottom gap cannot hold the row plus both gaps.
+            val dotGapDp = ThemeTokens.gridPageDotsBottomDp.value
+            val dotsRowDp = ThemeTokens.gridPageDotSizeDp.value + dotGapDp
+            val dotsReserveDp =
+                if (pageCount > 1) (dotsRowDp + dotGapDp - bottomGapDp).coerceAtLeast(0f) else 0f
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
+                    Grid(
+                        spec, GridPaging.pageTiles(tiles, spec, pages, page), angle, unavailableIds,
+                        photoImporter, playback, onTileTap, onTileLongTap, onPlayPause,
+                        bottomGapDp = bottomGapDp + dotsReserveDp,
+                        sideGapDp = sideGapDp,
+                        positionOffset = page * spec.N,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                if (pageCount > 1) {
+                    PageDots(
+                        pageCount = pageCount,
+                        currentPage = pagerState.currentPage,
+                        onDotClick = { page ->
+                            pagerScope.launch { pagerState.animateScrollToPage(page) }
+                        },
+                        foreground = titleInk,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(
+                                bottom = (bottomGapDp + dotsReserveDp - dotsRowDp)
+                                    .coerceAtLeast(dotGapDp)
+                                    .dp,
+                            ),
+                    )
+                }
+            }
+            if (renameDialog) {
+                AlertDialog(
+                    onDismissRequest = { renameDialog = false },
+                    title = { Text(stringResource(R.string.page_name_dialog_title)) },
+                    text = {
+                        OutlinedTextField(
+                            value = renameText,
+                            onValueChange = { renameText = it },
+                            placeholder = { Text(stringResource(R.string.main_title)) },
+                            singleLine = true,
+                            modifier = Modifier.testTag("page_rename_field"),
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            modifier = Modifier.testTag("page_rename_ok"),
+                            onClick = {
+                                onPageNameSet(currentPage, renameText)
+                                renameDialog = false
+                            },
+                        ) { Text(stringResource(R.string.page_name_save)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { renameDialog = false }) {
+                            Text(stringResource(R.string.page_name_cancel))
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * PGN1: the bottom page indicator — one dot per page, the active one at full
+ * ink and the rest at [ThemeTokens.gridPageDotInactiveAlpha]; a dot tap jumps
+ * straight to its page. Drawn over the grid inside its reserved bottom gap.
+ */
+@Composable
+private fun PageDots(
+    pageCount: Int,
+    currentPage: Int,
+    onDotClick: (Int) -> Unit,
+    foreground: Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.testTag("page_dots"),
+        horizontalArrangement = Arrangement.spacedBy(ThemeTokens.gridPageDotGapDp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (page in 0 until pageCount) {
+            val active = page == currentPage
+            Box(
+                modifier = Modifier
+                    .testTag("page_dot_$page")
+                    .size(ThemeTokens.gridPageDotSizeDp)
+                    .clip(CircleShape)
+                    .background(
+                        if (active) foreground
+                        else foreground.copy(alpha = ThemeTokens.gridPageDotInactiveAlpha),
+                    )
+                    .clickable { onDotClick(page) },
             )
         }
     }
@@ -151,14 +303,21 @@ fun GridScreen(
  * `btn_settings`: the e2e selectors and the gear-lane geometry test key off it.
  * DS4 §4.4: [overlayInk] (image background only) tints the row with a 0→35%
  * vertical gradient in the ink's counterpart colour.
+ *
+ * PGN2: [title] is the current page's name (or the app title when the page is
+ * not renamed); a long press on it fires [onTitleLongClick] — the rename
+ * dialog lives in [GridScreen].
  */
 @Composable
 private fun TopBar(
+    title: String,
+    onTitleLongClick: () -> Unit,
     onSettingsClick: () -> Unit,
     foreground: Color,
     overlayInk: Color?,
 ) {
-    // DS2 §2.1: title + «≡» on one 56 dp row directly below the status bar.
+    // DS2 §2.1 fixed a 56 dp row; owner 2026-12-14: 48 dp — the tiles hug the
+    // title closer (ThemeTokens.topBarRowDp).
     val overlay = overlayInk?.let {
         val tint = if (it == Color.White) Color.Black else Color.White
         Brush.verticalGradient(
@@ -178,12 +337,15 @@ private fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(R.string.main_title),
+            text = title,
             // DS3 §2.4: the ink contrast-picked against the chosen background.
             color = foreground,
             fontSize = ThemeTokens.topBarTitleSp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .testTag("page_title")
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { onTitleLongClick() }) }
+                .weight(1f),
         )
         Box(
             modifier = Modifier
@@ -202,6 +364,12 @@ private fun TopBar(
     }
 }
 
+/**
+ * One page of the grid: the L×S cells over [tiles] — a page window from
+ * [GridPaging.pageTiles] (PGN1), whose local index 0..N-1 maps to the store
+ * position [positionOffset] + index (the badge and the test tags keep the
+ * whole-store tile number).
+ */
 @Composable
 private fun Grid(
     spec: GridSpec,
@@ -212,8 +380,12 @@ private fun Grid(
     playback: PlaybackUiState,
     onTileTap: (Tile) -> Unit,
     onTileLongTap: (Tile) -> Unit,
+    onPlayPause: (Tile) -> Unit,
     bottomGapDp: Float,
     sideGapDp: Float,
+    // Gate G7 (ModifierParameter): the modifier must be the first optional
+    // parameter — the whole-store offset is required at every call site.
+    positionOffset: Int,
     modifier: Modifier = Modifier,
 ) {
     // DS2 §2.4: the playing-tile glow is its own layer under the tiles — the
@@ -255,7 +427,9 @@ private fun Grid(
                         val tile = tiles.getOrNull(index)
                         TileView(
                             tile = tile,
-                            position = index + 1,
+                            // PGN1: tile numbers run through the whole store,
+                            // so page 2 of 7×4 starts at 29, not at 1.
+                            position = positionOffset + index + 1,
                             angle = angle,
                             unavailable = tile != null && tile.id in unavailableIds,
                             photoImporter = photoImporter,
@@ -263,6 +437,7 @@ private fun Grid(
                             playback = if (tile != null && playback.tileId == tile.id) playback else null,
                             onTileTap = onTileTap,
                             onTileLongTap = onTileLongTap,
+                            onPlayPause = onPlayPause,
                             // UX2 §3.2.1: publish the measured cell so the editor
                             // preview mirrors the tile's true aspect ratio.
                             onTileMeasured = { w, h ->

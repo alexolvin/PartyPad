@@ -51,6 +51,14 @@ class PlaybackEngine(
     @Volatile private var currentPlayer: ExoPlayer? = null
     @Volatile private var currentState: PlaybackState = PlaybackState.IDLE
 
+    /**
+     * PLAY1 §1: the tile whose active clip is transport-paused (null otherwise).
+     * The 3.2 table has no PAUSE row — pause/resume live at the transport level
+     * (the same way as the editor preview), keyed by tile identity so any
+     * displacement (fade, re-tap, stop, release) clears the flag by itself.
+     */
+    @Volatile private var pausedTileId: String? = null
+
     private var fadingTile: Tile? = null
     private var fadingPlayer: ExoPlayer? = null
     private var fadeController: FadeController? = null
@@ -110,6 +118,7 @@ class PlaybackEngine(
             _uiState.value = PlaybackUiState(
                 tileId = currentTile?.id ?: fadingTile?.id,
                 state = state,
+                paused = activePaused(),
                 progress = progress,
                 overlayAlpha = alpha,
                 phase = phase,
@@ -184,6 +193,17 @@ class PlaybackEngine(
                 while (!isInterrupted && currentTile?.id == tile.id &&
                     currentPlayer === player
                 ) {
+                    // PLAY1 §1: a paused clip freezes its position; the
+                    // prediction must not run past the pause point (the anchor
+                    // is re-seeded by resumeTile before the gate lifts).
+                    if (pausedTileId != null) {
+                        try {
+                            Thread.sleep(Tunables.clipEndFadePollMs.toLong())
+                        } catch (_: InterruptedException) {
+                            return
+                        }
+                        continue
+                    }
                     val clipLenMs = anchoredClipLenMs
                     val wallNs = anchorWallNs.get()
                     if (clipLenMs > 0 && wallNs > 0) {
@@ -236,6 +256,7 @@ class PlaybackEngine(
         if (tile.fadeOutMs <= 0) return
         val state = currentState
         if (state != PlaybackState.STARTING && state != PlaybackState.PLAYING) return
+        if (activePaused()) return
         val clipLenMs = player.duration
         if (clipLenMs <= 0) return
         // Anchor refresh on the main thread every tick, but the (position, wall)
@@ -483,6 +504,57 @@ class PlaybackEngine(
             if (tile.hasAudio) PlaybackEvent.SHORT_TAP_AVAILABLE
             else PlaybackEvent.SHORT_TAP_UNAVAILABLE
         process(event, tile)
+    }
+
+    // --- PLAY1 §1: transport pause / resume on a grid tile -------------------
+    // The 3.2 table has no PAUSE row (the editor preview established the same
+    // rule), so pause is a transport-level control: the machine keeps its
+    // state, the uiState snapshot carries the flag, and the tile's round
+    // button swaps pause glyph ↔ play triangle on it.
+
+    /** True while the ACTIVE clip is transport-paused (PLAY1 §1). */
+    private fun activePaused(): Boolean =
+        pausedTileId != null && pausedTileId == currentTile?.id && currentPlayer != null
+
+    /** PLAY1 §1: true when [tile]'s active clip is paused — any tap resumes it. */
+    fun isPaused(tile: Tile): Boolean = activePaused() && pausedTileId == tile.id
+
+    /**
+     * PLAY1 §1: pause the active tile's clip where it stands. False when there
+     * is nothing to pause: a fading clip keeps its old tap behaviour and an
+     * idle or other tile's clip is untouched.
+     */
+    fun pauseTile(tile: Tile): Boolean {
+        val player = currentPlayer
+        if (player == null || currentTile?.id != tile.id) return false
+        if (currentState != PlaybackState.STARTING &&
+            currentState != PlaybackState.PLAYING
+        ) {
+            return false
+        }
+        if (pausedTileId != null) return false
+        pausedTileId = tile.id
+        player.pause()
+        Diagnostics.log("play1 pauseTile: tile=${tile.id} pos=${player.currentPosition}")
+        return true
+    }
+
+    /**
+     * PLAY1 §1: resume the paused clip from its position. The clip-end anchor
+     * is re-seeded at the resume point before the watcher's pause gate lifts,
+     * so the end-fade prediction continues from where playback actually goes
+     * on (a paused watcher never fires mid-pause).
+     */
+    fun resumeTile(tile: Tile) {
+        if (pausedTileId != tile.id || currentTile?.id != tile.id) return
+        val player = currentPlayer
+        pausedTileId = null
+        if (player != null) {
+            anchorPosMs.set(player.currentPosition)
+            anchorWallNs.set(SystemClock.elapsedRealtimeNanos())
+            player.play()
+            Diagnostics.log("play1 resumeTile: tile=${tile.id} pos=${player.currentPosition}")
+        }
     }
 
     /** A long tap on a tile: open the editor (3.2). */

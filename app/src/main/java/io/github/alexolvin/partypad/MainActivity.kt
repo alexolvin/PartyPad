@@ -17,6 +17,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.State
 import androidx.core.view.WindowCompat
@@ -124,6 +125,7 @@ class MainActivity : ComponentActivity() {
                     onTilesLoaded = ::checkAvailability,
                     onTileTap = ::onTileTap,
                     onTileLongTap = ::onTileLongTap,
+                    onTilePlayPause = ::onTilePlayPause,
                 )
                 // WP4 §3.4: the owner's decision dialog on a denied playback read.
                 if (accessDeniedTile.value != null) {
@@ -167,6 +169,13 @@ class MainActivity : ComponentActivity() {
 
     /** Short tap: play an available tile, otherwise open the editor (3.2 / 3.8). */
     private fun onTileTap(tile: Tile) {
+        val engine = (application as PartyPadApplication).container.playbackEngine
+        // PLAY1 §1: while the tile's clip is transport-paused, any tap on the
+        // tile — the button included — resumes it from the paused position.
+        if (engine.isPaused(tile)) {
+            engine.resumeTile(tile)
+            return
+        }
         when {
             tile.audioUri == null -> openEditor(tile)
             tile.id in unavailableIds.value -> {
@@ -176,6 +185,20 @@ class MainActivity : ComponentActivity() {
                 openEditor(tile)
             }
             else -> play(tile)
+        }
+    }
+
+    /**
+     * PLAY1 §1: the round button over a playing tile — pauses the clip while
+     * it plays and resumes it while paused; a fading clip (nothing to pause)
+     * keeps the old tap behaviour (restart from the beginning).
+     */
+    private fun onTilePlayPause(tile: Tile) {
+        val engine = (application as PartyPadApplication).container.playbackEngine
+        if (engine.isPaused(tile)) {
+            engine.resumeTile(tile)
+        } else if (!engine.pauseTile(tile)) {
+            onTileTap(tile)
         }
     }
 
@@ -319,11 +342,17 @@ private fun MainContent(
     onTilesLoaded: (List<Tile>) -> Unit,
     onTileTap: (Tile) -> Unit,
     onTileLongTap: (Tile) -> Unit,
+    onTilePlayPause: (Tile) -> Unit,
 ) {
     var showSettings by remember { mutableStateOf(false) }
     val angle by orientationSource.angle.collectAsState(initial = 0)
     val gridLong by container.settings.gridLong.collectAsState(initial = Tunables.gridLongDefault)
     val gridShort by container.settings.gridShort.collectAsState(initial = Tunables.gridShortDefault)
+    // PGN1: the page count of the swipable grid pager (settings stepper).
+    val gridPages by container.settings.gridPages.collectAsState(initial = Tunables.gridPagesDefault)
+    // PGN2: per-page display names; long press on the grid title renames one.
+    val pageNames by container.settings.pageNames.collectAsState(initial = emptyList())
+    val renameScope = rememberCoroutineScope()
     // DS3 §2.4: the main-screen background follows the stored key (null/unknown = auto).
     val bgColorTag by container.settings.bgColor.collectAsState(initial = null)
     val spec = remember(gridLong, gridShort) {
@@ -353,6 +382,8 @@ private fun MainContent(
         GridScreen(
             spec = spec,
             tiles = tiles,
+            pages = gridPages,
+            pageNames = pageNames,
             angle = angle,
             unavailableIds = unavailableIds.value,
             photoImporter = container.photoImporter,
@@ -361,6 +392,10 @@ private fun MainContent(
             onSettingsClick = { showSettings = true },
             onTileTap = onTileTap,
             onTileLongTap = onTileLongTap,
+            onPlayPause = onTilePlayPause,
+            onPageNameSet = { page, name ->
+                renameScope.launch { container.settings.setPageName(page, name) }
+            },
         )
     }
 }

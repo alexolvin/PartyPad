@@ -14,6 +14,9 @@ import io.github.alexolvin.partypad.config.Tunables
  * movable tile, the overflow (the largest tile numbers) is reported through
  * [Plan.deleted] so the UI can ask before deleting them; the plan then empties
  * those tiles in place — the store always keeps [Tunables.totalTiles] rows.
+ * With PGN1 the caller passes the whole paged window as the capacity
+ * ([GridPaging.capacity] = pages × L × S), so a row/column shrink keeps every
+ * page's data.
  *
  * Growing the grid never needs a plan: with capacity >= the stored tiles, no
  * tile is movable and the plan is the identity.
@@ -25,7 +28,7 @@ object GridShrinker {
 
     /** The outcome of planning a shrink to [capacity] visible tiles. */
     data class Plan(
-        /** The full ordered tile list to write back (28 rows, positions 0..27). */
+        /** The full ordered tile list to write back (one row per store position). */
         val tiles: List<Tile>,
         /** Data tiles that do not fit the new capacity, ascending tile number
          *  (the overflow is the largest numbers among the movable ones);
@@ -38,8 +41,8 @@ object GridShrinker {
 
     /**
      * Plan the move of data tiles into the first [capacity] positions.
-     * [tiles] is the store's ordered list (positions 0..27); the result is a
-     * full 28-row list ready for a single-transaction write.
+     * [tiles] is the store's ordered list (one row per position); the result
+     * is a full store-length list ready for a single-transaction write.
      */
     fun plan(tiles: List<Tile>, capacity: Int): Plan {
         val byPos = tiles.associateBy { it.position }
@@ -61,7 +64,7 @@ object GridShrinker {
             // The target holds an empty tile. Swap the two rows instead of
             // emptying the source in place: the data tile keeps its id at the
             // target and the displaced empty tile takes the freed position, so
-            // every one of the 28 ids stays unique — a duplicated id would make
+            // every store id stays unique — a duplicated id would make
             // the REPLACE upsert overwrite one of the two rows and lose data.
             val displaced = next.getValue(target)
             next[target] = tile.copy(position = target)

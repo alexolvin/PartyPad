@@ -8,6 +8,7 @@ import io.github.alexolvin.partypad.BuildConfig
 import io.github.alexolvin.partypad.config.Tunables
 import io.github.alexolvin.partypad.data.SettingsDataStore
 import io.github.alexolvin.partypad.data.TileRepository
+import io.github.alexolvin.partypad.domain.GridPaging
 import io.github.alexolvin.partypad.domain.PhotoTransform
 import io.github.alexolvin.partypad.domain.Tile
 import io.github.alexolvin.partypad.domain.TileColor
@@ -120,8 +121,10 @@ class PpadBackup(
                 createdUtc = Instant.now().toString(),
                 gridLong = snapshot.gridLong,
                 gridShort = snapshot.gridShort,
+                gridPages = snapshot.gridPages,
                 themeMode = snapshot.themeMode,
                 bgColor = snapshot.bgColor,
+                pageNames = snapshot.pageNames,
                 tiles = manifestTiles,
             )
             PpadArchive.build(out, manifest.toJsonObject().toString(), media)
@@ -380,12 +383,17 @@ class PpadBackup(
                 stage, extractDir, Tunables.ppadMaxUncompressedBytes,
             )
             val newTiles = try {
-                manifest.tiles.map { it.toTile() }
+                // PGN1: a v1–v3 document carries the old 28-row store; pad the
+                // missing positions empty so the written set is the full
+                // paged store (the same shape ensureStoreSize guarantees).
+                GridPaging.padToStore(manifest.tiles.map { it.toTile() })
             } catch (t: Throwable) {
                 throw PpadException(PpadErrorKind.INVALID_ARCHIVE, t)
             }
             applyImport(manifest, newTiles, extractDir)
-            manifest.tiles.size
+            // The count is the replaced rows — the full padded store, not the
+            // archive's own tile count (a v1–v3 document carries 28).
+            newTiles.size
         } finally {
             stage.delete()
             extractDir.deleteRecursively()
@@ -453,8 +461,15 @@ class PpadBackup(
                 SettingsDataStore.Snapshot(
                     gridLong = manifest.gridLong ?: Tunables.gridLongDefault,
                     gridShort = manifest.gridShort ?: Tunables.gridShortDefault,
+                    // PGN1: a hand-edited document can carry any page count —
+                    // clamp to the stepper range at the import boundary.
+                    gridPages = (manifest.gridPages ?: Tunables.gridPagesDefault)
+                        .coerceIn(Tunables.gridPagesMin, Tunables.gridPagesMax),
                     themeMode = manifest.themeMode,
                     bgColor = manifest.bgColor,
+                    // PGN2: names are display-only preferences; a document
+                    // without the key simply renames nothing.
+                    pageNames = manifest.pageNames,
                 ),
             )
         } catch (t: Throwable) {

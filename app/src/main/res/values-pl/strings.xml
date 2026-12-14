@@ -7,6 +7,11 @@
     <string name="settings_back">Wstecz</string>
     <string name="settings_grid_long">Dłuższy bok</string>
     <string name="settings_grid_short">Krótszy bok</string>
+    <string name="settings_grid_pages">Strony</string>
+    <string name="page_name_dialog_title">Nazwa strony</string>
+    <string name="page_name_save">Zapisz</string>
+    <string name="page_name_cancel">Anuluj</string>
+    <string name="settings_pages_blocked">Nie można zmniejszyć liczby stron: strona %1$d nadal zawiera dane</string>
     <string name="settings_step_minus">−</string>
     <string name="settings_step_plus">+</string>
     <!-- REL1 §1: grid-shrink confirmation — the tile count via plurals (pl: one/few/many/other). -->
@@ -102,11 +107,10 @@
     <string name="editor_fade_in">Narastanie</string>
     <string name="editor_fade_out">Wyciszanie</string>
     <string name="editor_volume">Głośność</string>
-    <string name="editor_fade_value">%1$.1f s</string>
+    <string name="editor_fade_value">%1$.1f</string>
     <string name="editor_gain_value">%1$+.1f</string>
     <string name="editor_gain_value_zero">0</string>
     <string name="main_title">Party Pad</string>
-    <string name="tile_stop_button">Zatrzymaj</string>
     <string name="editor_browse">Wybierz</string>
     <string name="editor_pb_from_start">Od początku</string>
     <string name="editor_pb_from_pointer">Od wskaźnika</string>
@@ -153,4 +157,8 @@
     <string name="editor_feedback_link">Zaproponuj ulepszenie!</string>
     <string name="feedback_subject">PartyPad %1$s — opinia</string>
     <string name="feedback_body">Wersja aplikacji: %1$s\nAndroid: %2$s\nUrządzenie: %3$s\nJęzyk: %4$s\n\n</string>
+    <string name="state_paused">pauza</string>
+    <string name="tile_button_pause">Pauza</string>
+    <string name="tile_button_resume">Wznów</string>
+    <string name="tile_duration_desc">Czas trwania: %d s</string>
 </resources>

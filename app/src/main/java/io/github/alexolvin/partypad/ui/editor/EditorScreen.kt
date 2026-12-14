@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -40,7 +40,6 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -75,16 +74,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import io.github.alexolvin.partypad.R
 import io.github.alexolvin.partypad.config.StandardConstants.HALF_F
 import io.github.alexolvin.partypad.config.ThemeTokens
@@ -165,6 +160,9 @@ fun EditorScreen(
     /** UX12 §2: (band index, value in tenths of a dB) — the activity clamps,
      *  persists the group and retargets the live EQ processor. */
     onEqChange: (Int, Int) -> Unit,
+    /** EDT1 §2: double tap on the EQ panel — the activity sends every band
+     *  back to 0 dB through the same persist + live-retarget path. */
+    onEqReset: () -> Unit,
     onBack: () -> Unit,
 ) {
     // The outer box is finite (no scroll inside it) so the preview geometry can
@@ -298,7 +296,11 @@ fun EditorScreen(
             // regulators (the same band colour and rounding language as the
             // regulator panel), above the feedback link.
             EditorBand(mid = true) {
-                EqPanel(eqDbX10 = draft.eqDbX10, onEqChange = onEqChange)
+                EqPanel(
+                    eqDbX10 = draft.eqDbX10,
+                    onEqChange = onEqChange,
+                    onEqReset = onEqReset,
+                )
             }
             SectionDivider()
             // Band E — DS4 §5.2: the second feedback location — the «Написать
@@ -1045,8 +1047,10 @@ private fun PlaybackIconButton(
 /**
  * DS3 §3.6: the three regulators in ONE row — «Нарастание» 0–1 s, «Громкость»
  * −5…+10 dB (UX7 §4), «Затухание» 0–5 s; each is slightly under a third of the row width
- * (8 dp gaps). The label sits above the track; every change is persisted by
- * the activity on release (instant-save, §3.1.2 — no Save button).
+ * (8 dp gaps). EDT1 §1: the label carries the current value in parentheses
+ * («Затухание (0.5)», «Громкость (−3.5)») and the track below it uses the
+ * EQ-handle design; every change is persisted by the activity on release
+ * (instant-save, §3.1.2 — no Save button).
  */
 /** ICON1b §2: the gain value text — the minus sign is U+2212 (the mockup's
  *  «+» partner), not the ASCII hyphen the string resource formats. */
@@ -1082,16 +1086,6 @@ private fun ParamSliderColumns(
                 R.string.editor_fade_value,
                 draft.fadeInMs / Tunables.msPerSecond.toFloat(),
             ),
-            longestValueTexts = listOf(
-                stringResource(
-                    R.string.editor_fade_value,
-                    Tunables.fadeInMinMs / Tunables.msPerSecond.toFloat(),
-                ),
-                stringResource(
-                    R.string.editor_fade_value,
-                    Tunables.fadeInMaxMs / Tunables.msPerSecond.toFloat(),
-                ),
-            ),
             value = draft.fadeInMs.toFloat(),
             valueRange = Tunables.fadeInMinMs.toFloat()..Tunables.fadeInMaxMs.toFloat(),
             steps =
@@ -1103,11 +1097,6 @@ private fun ParamSliderColumns(
         ParamRegulator(
             label = stringResource(R.string.editor_volume),
             valueText = gainValueText(draft.gainDbX10),
-            longestValueTexts = listOf(
-                gainValueText(Tunables.gainMinDbX10),
-                gainValueText(Tunables.gainMaxDbX10),
-                gainValueText(Tunables.gainDefaultDbX10),
-            ),
             value = draft.gainDbX10.toFloat(),
             valueRange = Tunables.gainMinDbX10.toFloat()..Tunables.gainMaxDbX10.toFloat(),
             steps =
@@ -1134,16 +1123,6 @@ private fun ParamSliderColumns(
                 R.string.editor_fade_value,
                 draft.fadeOutMs / Tunables.msPerSecond.toFloat(),
             ),
-            longestValueTexts = listOf(
-                stringResource(
-                    R.string.editor_fade_value,
-                    Tunables.fadeOutMinMs / Tunables.msPerSecond.toFloat(),
-                ),
-                stringResource(
-                    R.string.editor_fade_value,
-                    Tunables.fadeOutMaxMs / Tunables.msPerSecond.toFloat(),
-                ),
-            ),
             value = draft.fadeOutMs.toFloat(),
             valueRange = Tunables.fadeOutMinMs.toFloat()..Tunables.fadeOutMaxMs.toFloat(),
             steps =
@@ -1156,25 +1135,25 @@ private fun ParamSliderColumns(
 }
 
 /**
- * DS3 §3.6 / ICON1 §3.3: one regulator — the label above, a
- * [ThemeTokens.editorRegulatorTrackHeightDp] high track that is ONE uniform
- * ROUNDED RECTANGLE ([ThemeTokens.editorRegulatorTrackCornerDp] corners,
- * [ThemePalette.editorSliderInactive]; UX7 §3 removed the filled accent part)
- * and a DARK thumb INSIDE the track
- * carrying the current value centred (14 sp light ink, contrast ≥ 4.5:1).
- * ICON1b §2: the thumb width = the widest value text of the range
- * ([longestValueTexts], measured) + [ThemeTokens.editorRegulatorThumbPadDp]
- * on each side — one width for all positions, so the thumb never jumps;
- * height = track − 2 × inset. At both extremes the thumb stays inside the
- * track with the [ThemeTokens.editorRegulatorThumbInsetDp] gap left visible.
- * The whole track height is the touch zone: a press or drag anywhere maps the
- * finger x to the value, snapped to the step grid.
+ * DS3 §3.6 / EDT1 §1: one regulator in the EQ handle's design (owner:
+ * «в том же дизайне, что и ручки эквалайзера») — the label row carries the
+ * name and the current value in parentheses («Затухание (0.5)», «Громкость
+ * (−3.5)»; the value used to ride inside the thumb, ICON1b §2), and below it
+ * runs the UX12 §2 handle language: a thin [ThemeTokens.editorEqTrackWidthDp]
+ * rounded track ([ThemeTokens.editorEqTrackCornerDp],
+ * [ThemePalette.editorSliderInactive]), the accent fill from its left end up
+ * to the thumb, and a ROUND [ThemePalette.editorEqThumb] thumb whose
+ * diameter is the label-row height — the same measurement rule the EQ bands
+ * use. The whole [ThemeTokens.editorRegulatorTrackHeightDp] row stays the
+ * touch zone: a press or drag anywhere maps the finger x to the value,
+ * snapped to the step grid (the ICON1 §3.3 gesture). The thumb centre travels
+ * between the thumb radii, so at both extremes the round thumb stays inside
+ * the row.
  */
 @Composable
 private fun ParamRegulator(
     label: String,
     valueText: String,
-    longestValueTexts: List<String>,
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int,
@@ -1184,13 +1163,26 @@ private fun ParamRegulator(
 ) {
     val palette = LocalPalette.current
     val density = LocalDensity.current
-    val onValueState = rememberUpdatedState(onValueChange)
+    val labelStyle = MaterialTheme.typography.bodySmall
     val textMeasurer = rememberTextMeasurer()
+    // EDT1 §1: the value lives in the label row now — one composed string
+    // feeds both the visible Text and the a11y description.
+    val labelText = "$label ($valueText)"
+    // The thumb diameter = the label-row height — the UX12 §2 rule applied
+    // to the regulators, so the two handle designs read as one family.
+    val thumbDp = remember(labelText, labelStyle) {
+        with(density) {
+            textMeasurer.measure(labelText, labelStyle).size.height.toFloat().toDp()
+        }
+    }
+    val onValueState = rememberUpdatedState(onValueChange)
+    val span = valueRange.endInclusive - valueRange.start
+    val frac = ((value - valueRange.start) / span).coerceIn(0f, 1f)
     Column(modifier = modifier) {
         Text(
-            text = label,
+            text = labelText,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
+            style = labelStyle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -1199,64 +1191,27 @@ private fun ParamRegulator(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(ThemeTokens.editorRegulatorTrackHeightDp)
-                .testTag(testTag),
+                .testTag(testTag)
+                .semantics { contentDescription = labelText },
         ) {
             val trackW = maxWidth
-            // ICON1b §2: one width per slider — the widest value text of the
-            // range + the pad on each side, measured with the same font size
-            // as the value Text; constant across positions (no jumping).
-            // One style object shared by the value Text and the measurer: a
-            // bare TextStyle() here measured ~1 px/char narrower than the
-            // Text's effective style (which fills unspecified fields from
-            // LocalTextStyle), so the thumb came out ~7 px short of
-            // text + 2×8 dp. Every width-relevant field is concrete, so the
-            // merge in Text cannot change the layout width.
-            val lts = LocalTextStyle.current
-            val valueStyle = TextStyle(
-                fontFamily = lts.fontFamily ?: FontFamily.Default,
-                fontSize = ThemeTokens.editorRegulatorValueSp,
-                fontWeight = lts.fontWeight ?: FontWeight.Normal,
-                letterSpacing = lts.letterSpacing.takeUnless {
-                    it == TextUnit.Unspecified
-                } ?: 0.em,
-            )
-            val thumbWpx = remember(longestValueTexts, valueStyle) {
-                with(density) {
-                    val widest = longestValueTexts.maxOf {
-                        textMeasurer.measure(it, valueStyle).size.width.toFloat()
-                    }
-                    widest + ThemeTokens.editorRegulatorThumbPadDp.toPx() *
-                        ThemeTokens.editorRegulatorThumbPadSides
-                }
-            }
-            val thumbW = with(density) { thumbWpx.toDp() }
-            val thumbH = ThemeTokens.editorRegulatorThumbHeightDp
-            val inset = ThemeTokens.editorRegulatorThumbInsetDp
-            val span = valueRange.endInclusive - valueRange.start
-            val frac = ((value - valueRange.start) / span).coerceIn(0f, 1f)
-            // ICON1 §3.3: the thumb travels between the two insets, so at both
-            // extremes a narrow strip of the track stays visible.
-            val travel = trackW - thumbW - inset * ThemeTokens.editorRegulatorInsetSides
-            val thumbX = inset + travel * frac
+            val thumbRpx = with(density) { thumbDp.toPx() * HALF_F }
+            val thumbDpx = thumbRpx / Tunables.halfDivisor
             // The gesture lives on the Canvas: the thumb carries no pointer
-            // input, so a touch anywhere on the track reaches it. BoxWithConstraintsScope's
-            // maxWidth is captured here — PointerInputScope cannot see it.
+            // input, so a touch anywhere on the row reaches it.
+            // BoxWithConstraintsScope's maxWidth is captured here —
+            // PointerInputScope cannot see it.
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(valueRange, steps, testTag, trackW, thumbWpx) {
+                    .pointerInput(valueRange, steps, testTag, trackW, thumbRpx) {
                         val trackWpx = with(density) { trackW.toPx() }
-                        val insetPx = with(density) {
-                            ThemeTokens.editorRegulatorThumbInsetDp.toPx()
-                        }
                         /** Finger at [xPx] → the value under it, snapped to a step. */
                         fun mapXToValue(xPx: Float): Float {
-                            val travel = trackWpx - thumbWpx -
-                                insetPx * ThemeTokens.editorRegulatorInsetSides
+                            val travel = trackWpx - thumbDpx
                             if (travel <= 0f) return valueRange.start
-                            val left = insetPx + thumbWpx / Tunables.halfDivisor
-                            val cx = xPx.coerceIn(left, trackWpx - left)
-                            val frac = (cx - left) / travel
+                            val cx = xPx.coerceIn(thumbRpx, trackWpx - thumbRpx)
+                            val frac = (cx - thumbRpx) / travel
                             val raw = valueRange.start +
                                 frac * (valueRange.endInclusive - valueRange.start)
                             val stepSize =
@@ -1278,32 +1233,37 @@ private fun ParamRegulator(
                         }
                     },
             ) {
-                val r = ThemeTokens.editorRegulatorTrackCornerDp.toPx()
-                // UX7 §3: the filled (accent) part of the track is gone — all
-                // three regulators draw ONE uniform rounded rectangle in both
-                // themes; the dark thumb carries the value.
+                val trackH = ThemeTokens.editorEqTrackWidthDp.toPx()
+                val corner = ThemeTokens.editorEqTrackCornerDp.toPx()
+                val cy = size.height * HALF_F
+                // The thumb centre travels between the two radii — at both
+                // extremes the round thumb stays fully inside the row (the
+                // UX12 §2 rule, horizontal).
+                val travel = size.width - thumbDpx
+                val thumbCx = if (travel <= 0f) {
+                    size.width * HALF_F
+                } else {
+                    (thumbRpx + travel * frac).coerceIn(thumbRpx, size.width - thumbRpx)
+                }
+                // The thin track — the EQ's 4 dp line language.
                 drawRoundRect(
                     color = palette.editorSliderInactive,
-                    cornerRadius = CornerRadius(r, r),
+                    topLeft = Offset(0f, cy - trackH * HALF_F),
+                    size = Size(size.width, trackH),
+                    cornerRadius = CornerRadius(corner, corner),
                 )
-            }
-            // ICON1 §3.3: the dark thumb inside the track — the light value
-            // text on it keeps ≥ 4.5:1 in both themes.
-            Box(
-                modifier = Modifier
-                    .offset(x = thumbX, y = inset)
-                    .width(thumbW)
-                    .height(thumbH)
-                    .clip(RoundedCornerShape(ThemeTokens.editorRegulatorThumbCornerDp))
-                    .background(palette.editorSliderThumb)
-                    .testTag("${testTag}_thumb"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = valueText,
-                    color = palette.editorSliderValueInk,
-                    style = valueStyle,
-                    maxLines = 1,
+                // The accent fill: from the track's left end up to the thumb.
+                drawRoundRect(
+                    color = palette.accent,
+                    topLeft = Offset(0f, cy - trackH * HALF_F),
+                    size = Size(thumbCx, trackH),
+                    cornerRadius = CornerRadius(corner, corner),
+                )
+                // The round thumb (the UX12 §2 language).
+                drawCircle(
+                    color = palette.editorEqThumb,
+                    radius = thumbRpx,
+                    center = Offset(thumbCx, cy),
                 )
             }
         }
@@ -1322,14 +1282,21 @@ private fun eqFreqLabel(hz: Int): String =
  * the height of the frequency-label row (measured at composition with the same
  * style the labels render with; the UX12 report carries the dp value). Every
  * change goes through [onEqChange] — the activity clamps to ±12 dB, persists
- * the EQ group and retargets the live processor (the UX8 path).
+ * the EQ group and retargets the live processor (the UX8 path). EDT1 §2: a
+ * double tap anywhere on the panel runs [onEqReset] — every band back to 0 dB
+ * through the same path; the processor stays in the chain (flat bands copy the
+ * buffer byte-identically), so the next band move retargets live without a
+ * player rebuild.
  */
 @Composable
 private fun EqPanel(
     eqDbX10: List<Int>,
     onEqChange: (Int, Int) -> Unit,
+    onEqReset: () -> Unit,
 ) {
     val labelStyle = MaterialTheme.typography.bodySmall
+    // The reset callback must not freeze the first composition's lambda.
+    val onEqResetState = rememberUpdatedState(onEqReset)
     val freqLabels = Tunables.eqBandFreqsHz.map(::eqFreqLabel)
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -1345,7 +1312,14 @@ private fun EqPanel(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("editor_eq_panel"),
+            .testTag("editor_eq_panel")
+            // EDT1 §2: the double tap never consumes, so single taps and
+            // drags on the bands keep working; a double tap on a band also
+            // resets — the owner's «двойным тапом по нему» covers the whole
+            // EQ panel.
+            .pointerInput(Unit) {
+                detectTapGestures(onDoubleTap = { onEqResetState.value() })
+            },
         verticalAlignment = Alignment.Top,
     ) {
         // The scale: +12 at the track top, 0 at its middle, −12 at its bottom.

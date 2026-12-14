@@ -8,7 +8,7 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import kotlinx.coroutines.flow.Flow
 
-/** Data access for the `tiles` table (3.7). Always 28 rows, positions 0..27. */
+/** Data access for the `tiles` table (3.7). Always [io.github.alexolvin.partypad.config.Tunables.totalTiles] rows (PGN1). */
 @Dao
 interface TilesDao {
 

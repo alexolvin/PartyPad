@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey
 
 /**
  * Room row for the `tiles` table (3.7). The store always holds
- * [io.github.alexolvin.partypad.config.Tunables.totalTiles] rows (positions 0..27);
+ * [io.github.alexolvin.partypad.config.Tunables.totalTiles] rows (PGN1);
  * [position] is unique. [colorKey] is the lowercase [io.github.alexolvin.partypad.domain.TileColor]
  * key (`blue`…`grey`, UX4 §2.1), never a hex value.
  */

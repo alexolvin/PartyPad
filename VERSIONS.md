@@ -45,8 +45,6 @@ time (see `tools/fixtures/MANIFEST.json` → `versions`).
 | `room`                        | 2.8.5    | `dl.google.com/dl/android/maven2/androidx/room/room-runtime/maven-metadata.xml` |
 | `datastore`                   | 1.3.0    | `dl.google.com/dl/android/maven2/androidx/datastore/datastore-preferences/maven-metadata.xml` |
 | `lifecycle`                   | 2.11.1   | `dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-ktx/maven-metadata.xml` |
-| `navigation`                  | 2.10.2   | `dl.google.com/dl/android/maven2/androidx/navigation/navigation-compose/maven-metadata.xml` |
-| `billing`                     | 9.1.0    | `dl.google.com/dl/android/maven2/com/android/billingclient/billing-ktx/maven-metadata.xml` |
 | `coil3`                       | 3.6.3    | `repo1.maven.org/maven2/io/coil-kt/coil3/coil-compose/maven-metadata.xml` |
 | `activityCompose`             | 1.13.0   | `dl.google.com/dl/android/maven2/androidx/activity/activity-compose/maven-metadata.xml` |
 | `coroutines` (kotlinx)        | 1.11.0   | `repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-android/maven-metadata.xml` |

@@ -30,6 +30,19 @@ class SettingsDataStore(private val context: Context) {
     val gridShort: Flow<Int> = context.settingsDataStore.data
         .map { it[KEY_GRID_SHORT] ?: Tunables.gridShortDefault }
 
+    /** PGN1: the number of grid pages swiped on the main screen. */
+    val gridPages: Flow<Int> = context.settingsDataStore.data
+        .map { it[KEY_GRID_PAGES] ?: Tunables.gridPagesDefault }
+
+    /** PGN2: the per-page names, index 0..[Tunables.gridPagesMax]-1; an empty
+     *  entry means «not renamed» — the header then shows the app title. The
+     *  names are display-only preferences: they never count as tile data, so
+     *  they never block a page-count reduction. */
+    val pageNames: Flow<List<String>> = context.settingsDataStore.data
+        .map { prefs ->
+            (0 until Tunables.gridPagesMax).map { prefs[PAGE_NAME_KEYS[it]] ?: "" }
+        }
+
     /** U1: theme choice tag ("system"/"light"/"dark"); null == system default. */
     val themeMode: Flow<String?> = context.settingsDataStore.data.map { it[KEY_THEME_MODE] }
 
@@ -47,6 +60,17 @@ class SettingsDataStore(private val context: Context) {
     suspend fun setGridLong(value: Int) = edit { it[KEY_GRID_LONG] = value }
 
     suspend fun setGridShort(value: Int) = edit { it[KEY_GRID_SHORT] = value }
+
+    /** PGN1: the page count; the stepper clamps to the [Tunables] range. */
+    suspend fun setGridPages(value: Int) = edit { it[KEY_GRID_PAGES] = value }
+
+    /** PGN2: name the [page]-th grid page (0-based, clamped); an empty or
+     *  blank name removes it — the header falls back to the app title. */
+    suspend fun setPageName(page: Int, name: String) = edit {
+        val p = page.coerceIn(0, Tunables.gridPagesMax - 1)
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) it.remove(PAGE_NAME_KEYS[p]) else it[PAGE_NAME_KEYS[p]] = trimmed
+    }
 
     suspend fun setThemeMode(value: String?) = edit {
         if (value == null) it.remove(KEY_THEME_MODE) else it[KEY_THEME_MODE] = value
@@ -72,8 +96,11 @@ class SettingsDataStore(private val context: Context) {
     data class Snapshot(
         val gridLong: Int,
         val gridShort: Int,
+        val gridPages: Int,
         val themeMode: String?,
         val bgColor: String?,
+        /** PGN2: per-page names ("" = not renamed); empty == no names stored. */
+        val pageNames: List<String> = emptyList(),
     )
 
     suspend fun snapshot(): Snapshot =
@@ -81,8 +108,11 @@ class SettingsDataStore(private val context: Context) {
             Snapshot(
                 gridLong = it[KEY_GRID_LONG] ?: Tunables.gridLongDefault,
                 gridShort = it[KEY_GRID_SHORT] ?: Tunables.gridShortDefault,
+                gridPages = it[KEY_GRID_PAGES] ?: Tunables.gridPagesDefault,
                 themeMode = it[KEY_THEME_MODE],
                 bgColor = it[KEY_BG_COLOR],
+                pageNames = (0 until Tunables.gridPagesMax)
+                    .map { i -> it[PAGE_NAME_KEYS[i]] ?: "" },
             )
         }.first()
 
@@ -90,12 +120,19 @@ class SettingsDataStore(private val context: Context) {
     suspend fun applySnapshot(s: Snapshot) = edit {
         it.remove(KEY_GRID_LONG)
         it.remove(KEY_GRID_SHORT)
+        it.remove(KEY_GRID_PAGES)
         it.remove(KEY_THEME_MODE)
         it.remove(KEY_BG_COLOR)
+        PAGE_NAME_KEYS.forEach { k -> it.remove(k) }
         it[KEY_GRID_LONG] = s.gridLong
         it[KEY_GRID_SHORT] = s.gridShort
+        it[KEY_GRID_PAGES] = s.gridPages
         s.themeMode?.let { v -> it[KEY_THEME_MODE] = v }
         s.bgColor?.let { v -> it[KEY_BG_COLOR] = v }
+        s.pageNames.take(Tunables.gridPagesMax).forEachIndexed { i, name ->
+            val trimmed = name.trim()
+            if (trimmed.isNotEmpty()) it[PAGE_NAME_KEYS[i]] = trimmed
+        }
     }
 
     private suspend fun edit(transform: (MutablePreferences) -> Unit) {
@@ -105,8 +142,12 @@ class SettingsDataStore(private val context: Context) {
     private companion object {
         val KEY_GRID_LONG = intPreferencesKey("grid_long")
         val KEY_GRID_SHORT = intPreferencesKey("grid_short")
+        val KEY_GRID_PAGES = intPreferencesKey("grid_pages")
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_BG_COLOR = stringPreferencesKey("bg_color")
         val KEY_TREE_GRANTS = stringSetPreferencesKey("audio_tree_grants")
+        // PGN2: one key per page slot ("" entries are absent, not stored).
+        val PAGE_NAME_KEYS = (0 until Tunables.gridPagesMax)
+            .map { stringPreferencesKey("page_name_$it") }
     }
 }

@@ -108,10 +108,11 @@ data class PhotoTransform(
 
 /**
  * A single participant tile (3.7). The store always holds [io.github.alexolvin.partypad.config.Tunables.totalTiles]
- * tiles (positions 0..27); a given [GridSpec] shows the first `L*S` of them.
+ * tiles; a given [GridSpec] page shows `L*S` of them (PGN1 — consecutive
+ * windows of the same ordered store).
  *
  * Pure Kotlin — no android.* (gate G11). Persisted via Room in `data/`; the
- * [id] is immutable, [position] is unique in 0..27.
+ * [id] is immutable, [position] is unique within the store.
  */
 data class Tile(
     val id: String = UUID.randomUUID().toString(),
@@ -146,6 +147,20 @@ val Tile.hasAudio: Boolean
     get() = audioUri != null
 
 /**
+ * PLAY1 §2: the clip's length in whole seconds (the fraction dropped) for the
+ * tile's corner badge — `end − start` in clip coordinates, falling back to the
+ * whole file when the boundaries are unset; null when the tile has no audio or
+ * no usable span.
+ */
+fun Tile.clipSeconds(): Long? {
+    if (audioUri == null) return null
+    val start = startMs ?: 0L
+    val end = endMs ?: audioDurationMs ?: return null
+    val spanMs = end - start
+    return if (spanMs > 0) spanMs / 1000L else null
+}
+
+/**
  * REL1 §1: a tile "carries data" when it has at least one of: name, photo,
  * track, a colour other than [TileColor.GREY], or track parameters (fade /
  * gain / equalizer, UX12 §2) different from the defaults. The grid shrink
@@ -161,7 +176,8 @@ val Tile.hasData: Boolean
         eqDbX10.any { it != Tunables.eqDefaultDbX10 }
 
 /**
- * The 28 empty tiles that always exist in the store (3.1). Positions 0..27, no name,
- * color GREY. Seeded on first run; a [GridSpec] shows the first `L*S` of them.
+ * The empty tiles that always exist in the store (3.1, PGN1). Positions
+ * 0..totalTiles-1, no name, color GREY. Seeded on first run (and topped up on
+ * upgrade); a [GridSpec] page shows `L*S` of them.
  */
 fun defaultTiles(): List<Tile> = (0 until Tunables.totalTiles).map { Tile(position = it) }

@@ -28,13 +28,13 @@ class PersistenceReadTest {
             .allowMainThreadQueries()
             .build()
         writer.tiles().deleteAll()
-        TestFixtures.knownTiles28().forEach { writer.tiles().upsert(it.toEntity()) }
+        TestFixtures.knownStore().forEach { writer.tiles().upsert(it.toEntity()) }
         writer.close()
         val db = Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.NAME)
             .allowMainThreadQueries()
             .build()
         val loaded = db.tiles().getAllOrdered().map { it.toDomain() }
         db.close()
-        assertEquals(TestFixtures.knownTiles28(), loaded)
+        assertEquals(TestFixtures.knownStore(), loaded)
     }
 }

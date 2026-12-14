@@ -12,15 +12,17 @@ import kotlinx.coroutines.flow.map
 /**
  * Repository over the `tiles` table (3.7). The store always holds
  * [io.github.alexolvin.partypad.config.Tunables.totalTiles] tiles ordered by
- * position; a [GridSpec] shows the first `L*S` of them (3.1). Changing the grid
- * size only changes that window — the stored rows are untouched (T-P1-2).
+ * position; a [GridSpec] page shows `L*S` of them (3.1, PGN1 — the pages are
+ * consecutive windows of the same ordered store). Changing the grid size or
+ * the page count only changes that window — the stored rows are untouched
+ * (T-P1-2).
  */
 class TileRepository(private val db: AppDatabase) {
 
     private val dao: TilesDao
         get() = db.tiles()
 
-    /** All 28 tiles, ordered by position. */
+    /** The whole store, ordered by position. */
     suspend fun loadAll(): List<Tile> = dao.getAllOrdered().map { it.toDomain() }
 
     /** Reactive version of [loadAll]: re-emits on any tiles-table change. */
@@ -34,6 +36,21 @@ class TileRepository(private val db: AppDatabase) {
 
     suspend fun upsertAll(tiles: List<Tile>) {
         tiles.forEach { dao.upsert(it.toEntity()) }
+    }
+
+    /**
+     * PGN1: tops the store up to [Tunables.totalTiles] rows. A fresh install
+     * seeds the whole set; an install upgraded from the 28-row store only gets
+     * the missing positions — existing rows (and their data) are never touched.
+     * Runs on every app start (one count + at most a few inserts).
+     */
+    suspend fun ensureStoreSize() {
+        val existing = dao.getAllOrdered().map { it.position }.toSet()
+        val missing = (0 until Tunables.totalTiles).filter { it !in existing }
+        if (missing.isEmpty()) return
+        db.withTransaction {
+            missing.forEach { pos -> dao.upsert(Tile(position = pos).toEntity()) }
+        }
     }
 
     // --- DS3 §1.1: partial updates ------------------------------------------
@@ -113,7 +130,4 @@ class TileRepository(private val db: AppDatabase) {
             tiles.forEach { dao.upsert(it.toEntity()) }
         }
     }
-
-    /** The visible prefix for a [spec] (3.1: the store is position-ordered). */
-    suspend fun visible(spec: GridSpec): List<Tile> = loadAll().take(spec.N)
 }

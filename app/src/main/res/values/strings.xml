@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">PartyPad</string>
     <string name="grid_placeholder">P0 skeleton</string>
     <string name="no_photo">No photo</string>
@@ -9,6 +9,14 @@
     <string name="settings_back">Back</string>
     <string name="settings_grid_long">Long side</string>
     <string name="settings_grid_short">Short side</string>
+    <string name="settings_grid_pages">Pages</string>
+    <string name="page_name_dialog_title">Page name</string>
+    <string name="page_name_save">Save</string>
+    <string name="page_name_cancel">Cancel</string>
+    <!-- PGN2 lint: %1$d is the ordinal label of the blocked page («page 3»),
+         not a quantity — plurals would be grammatically wrong; the
+         PluralsCandidate heuristic misreads the label. -->
+    <string name="settings_pages_blocked" tools:ignore="PluralsCandidate">Cannot reduce pages: page %1$d still has data</string>
     <string name="settings_step_minus">−</string>
     <string name="settings_step_plus">+</string>
     <!-- REL1 §1: grid-shrink confirmation — the tile count via plurals (en: one/other). -->
@@ -114,11 +122,10 @@
     <string name="editor_fade_in">Fade in</string>
     <string name="editor_fade_out">Fade out</string>
     <string name="editor_volume">Volume</string>
-    <string name="editor_fade_value">%1$.1f s</string>
+    <string name="editor_fade_value">%1$.1f</string>
     <string name="editor_gain_value">%1$+.1f</string>
     <string name="editor_gain_value_zero">0</string>
     <string name="main_title">Party Pad</string>
-    <string name="tile_stop_button">Stop</string>
     <string name="editor_browse">Browse</string>
     <!-- DS2 §3.8: playback row — contentDescription + long-press tooltip -->
     <string name="editor_pb_from_start">From start</string>
@@ -168,4 +175,8 @@
     <string name="editor_feedback_link">Suggest an improvement!</string>
     <string name="feedback_subject">PartyPad %1$s — feedback</string>
     <string name="feedback_body">App version: %1$s\nAndroid: %2$s\nDevice: %3$s\nLanguage: %4$s\n\n</string>
+    <string name="state_paused">paused</string>
+    <string name="tile_button_pause">Pause</string>
+    <string name="tile_button_resume">Resume</string>
+    <string name="tile_duration_desc">Duration: %d s</string>
 </resources>

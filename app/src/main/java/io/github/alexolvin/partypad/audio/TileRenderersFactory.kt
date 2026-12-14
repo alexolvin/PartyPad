@@ -12,6 +12,9 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
  * trim; at 0 dB it copies the PCM byte-identically instead of bypassing, so
  * the gain can change live mid-play — UX7 §4.6). Both are live-retargetable
  * ([LiveGainSink] / [LiveEqSink], UX12 §2 «тем же путём, что громкость»).
+ * EDT1 §2: the equalizer stays in the chain while flat as well — the
+ * double-tap reset only retargets the bands to 0 (the processor then copies
+ * the buffer byte-identically), so the chain is never rebuilt mid-edit.
  *
  * The debug build replaces this through [RenderersFactoryProvider] (its factory
  * also installs the PCM capture tee); release never references a debug class

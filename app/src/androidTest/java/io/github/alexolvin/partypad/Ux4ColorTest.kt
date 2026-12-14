@@ -213,7 +213,7 @@ class Ux4ColorTest {
     }
 
     companion object {
-        /** A fixture tile from [TestFixtures.knownTiles28] (position 0); reusing
+        /** A fixture tile from [TestFixtures.knownStore] (position 0); reusing
          *  it avoids a second row at the same position (unique index). */
         const val TILE_ID = "id-0"
 

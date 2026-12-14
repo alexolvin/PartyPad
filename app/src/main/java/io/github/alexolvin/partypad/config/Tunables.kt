@@ -17,9 +17,18 @@ object Tunables {
     const val gridLongDefault = 5
     const val gridShortDefault = 2
 
-    /** The store always holds maxL*maxS = 28 tiles; the visible count is L*S (3.1). */
+    // --- PGN1: pages ---------------------------------------------------------
+    // The grid is swiped as a horizontal pager of `pages` pages of L*S tiles
+    // each; the page count is a setting next to the grid size (GridSheet).
+    const val gridPagesMin = 1
+    const val gridPagesMax = 5
+    const val gridPagesDefault = 1
+
+    /** The store always holds maxL*maxS*maxPages = 140 tiles; a [GridSpec] with
+     *  [Tunables.gridPagesMax] pages shows all of them, a single page shows L*S
+     *  (3.1). */
     val totalTiles: Int
-        get() = gridLongMax * gridShortMax
+        get() = gridLongMax * gridShortMax * gridPagesMax
 
     // --- Per-tile fade / gain (UX3 §1.1-§1.3) -------------------------------
     // Fade-out curve (3.5, D7): gain_dB(t) = fadeFloorDb * t / D ; volume =
@@ -294,11 +303,13 @@ object Tunables {
     // --- Backup archive .ppad (UX3 §2, UX4 §2.1) ----------------------------
     /** `.ppad` manifest format tag and the versions this build understands.
      *  v2 carries `color_key` per tile (UX4 §2.1); v3 adds the per-tile
-     *  equalizer bands `eq_db_x10` (UX12 §2); v1 imports translate the old
-     *  `gender` field. A higher [ppadMaxFormatVersion] means «created by a
-     *  newer PartyPad». */
-    const val ppadFormatVersion = 3
-    const val ppadMaxFormatVersion = 3
+     *  equalizer bands `eq_db_x10` (UX12 §2); v4 adds `grid_pages` to the
+     *  settings and carries the full paged store (PGN1 — a v1–v3 document
+     *  imports with the missing tile rows padded empty); v1 imports translate
+     *  the old `gender` field. A higher [ppadMaxFormatVersion] means «created
+     *  by a newer PartyPad». */
+    const val ppadFormatVersion = 4
+    const val ppadMaxFormatVersion = 4
     /** First [ppadFormatVersion] whose manifest carries the per-tile
      *  equalizer `eq_db_x10` (UX12 §2); an older document has no EQ to
      *  import — the Settings import says so instead of leaving the owner

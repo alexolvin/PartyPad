@@ -25,7 +25,7 @@ class PersistenceWriteTest {
             .build()
         val dao = db.tiles()
         dao.deleteAll()
-        TestFixtures.knownTiles28().forEach { dao.upsert(it.toEntity()) }
+        TestFixtures.knownStore().forEach { dao.upsert(it.toEntity()) }
         assertEquals(Tunables.totalTiles, dao.count())
         db.close()
     }

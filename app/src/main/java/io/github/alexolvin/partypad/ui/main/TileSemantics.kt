@@ -18,4 +18,7 @@ object TileSemantics {
     // them against the engine StateFlow (the UI only displays the StateFlow).
     val PlaybackStateKey = SemanticsPropertyKey<String>("tile.playbackState")
     val ProgressArcDegKey = SemanticsPropertyKey<Float>("tile.progressArcDeg")
+    // PLAY1 §1: the transport-paused flag (the 3.2 machine has no PAUSE row),
+    // so the instrumented tests read the same snapshot the tile button draws.
+    val PausedKey = SemanticsPropertyKey<Boolean>("tile.paused")
 }

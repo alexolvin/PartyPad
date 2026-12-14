@@ -368,6 +368,7 @@ class EditorActivity : ComponentActivity() {
                     boundaryTargetMs = TimeCode(playheadMs.value).quantizedMs(),
                     hasPlayback = hasPlaybackOccurred.value,
                     onEqChange = ::onEqChange,
+                    onEqReset = ::onEqReset,
                     // DS5 §2.1: the «‹» in the top panel. Every change is
                     // persisted as it happens and onDestroy flushes pending
                     // writes, so finishing loses nothing.
@@ -625,6 +626,27 @@ class EditorActivity : ComponentActivity() {
         )
         Diagnostics.log(
             "ux12 onEqChange: band=$band db_x10=$clamped applied=$applied" +
+                " previewActive=${container.playbackEngine.isPreviewActive}",
+        )
+    }
+
+    /** EDT1 §2: double tap on the EQ panel — every band back to 0 dB through
+     *  the same persist + live-retarget path as a single band move. The EQ
+     *  processor stays in the chain (all bands flat, the buffer is copied
+     *  byte-identically), so the next band move retargets live without a
+     *  player rebuild. A no-op while the EQ is already flat. */
+    private fun onEqReset() {
+        val current = draft.value.eqDbX10
+        val zeros = List(Tunables.eqBandCount) { Tunables.eqDefaultDbX10 }
+        if (current == zeros) return
+        draft.value = draft.value.copy(eqDbX10 = zeros)
+        markPersist(TileField.EQ)
+        val applied = container.playbackEngine.retargetLiveEq(
+            tileId,
+            IntArray(Tunables.eqBandCount) { Tunables.eqDefaultDbX10 },
+        )
+        Diagnostics.log(
+            "edt1 onEqReset: applied=$applied" +
                 " previewActive=${container.playbackEngine.isPreviewActive}",
         )
     }

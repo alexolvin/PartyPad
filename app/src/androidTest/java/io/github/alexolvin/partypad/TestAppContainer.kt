@@ -67,7 +67,7 @@ class TestAppContainer(private val context: Context) : AppContainer {
         // deleteAll and the upserts.
         database.withTransaction {
             database.tiles().deleteAll()
-            tileRepository.upsertAll(TestFixtures.knownTiles28())
+            tileRepository.upsertAll(TestFixtures.knownStore())
         }
         settings.setGridLong(Tunables.gridLongDefault)
         settings.setGridShort(Tunables.gridShortDefault)

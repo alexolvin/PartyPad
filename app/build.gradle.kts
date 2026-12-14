@@ -28,12 +28,12 @@ android {
         minSdk = 29
         targetSdk = 36
         // Version scheme (Tesla-style): <year>.<major>.<minor>.<patch (if any)>.
-        // First release 2026: 2026.1.0; second release 2026.1.1; UX11 import-open fix: 2026.1.2; EQ1 import note: 2026.1.3; CROP1 crop-screen fix: 2026.1.4.
+        // First release 2026: 2026.1.0; second release 2026.1.1; UX11 import-open fix: 2026.1.2; EQ1 import note: 2026.1.3; CROP1 crop-screen fix: 2026.1.4; SIZE1 size + PGN1–3 pages + PLAY1 pause + EDT1 regulators/EQ reset: 2026.1.5.
         // versionCode = year*10000 + major*100 + minor (major < 100,
         // minor < 100; minor resets each year per GITHUB_PUBLICATION_STANDARD).
         // The formula covers 3-part versions only; a 4th component (patch) has
         // no slot yet — the build fails instead of silently colliding.
-        val ppVersionName = "2026.1.4"
+        val ppVersionName = "2026.1.5"
         val ppVersionParts = ppVersionName.split(".").map { it.toInt() }
         require(ppVersionParts.size == 3) {
             "versionCode formula supports <year>.<major>.<minor> only; got $ppVersionName"
@@ -48,7 +48,9 @@ android {
         // TestAppContainer is already fresh per process, so the other androidTests are
         // unaffected.
         testInstrumentationRunnerArguments["clearPackageData"] = "false"
-        vectorDrawables { useSupportLibrary = true }
+        // SIZE1: minSdk 29 renders vectors natively; the support-library
+        // VectorDrawable impl is dead weight in every APK.
+        vectorDrawables { useSupportLibrary = false }
     }
 
     signingConfigs {
@@ -139,6 +141,11 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // SIZE1: per-module license texts duplicate the licenses screen's own
+            // data (R.raw.aboutlibraries); kotlin/*_builtins serve kotlin-reflect,
+            // which the app does not depend on.
+            excludes += "META-INF/**/*.LICENSE.txt"
+            excludes += "kotlin/**"
         }
         // G4: the release AAB must contain no lib/**/*.so (pure Java/Kotlin => 16 KB
         // page-ready). Two androidx artifacts ship a native lib we never need:
@@ -150,6 +157,12 @@ android {
         jniLibs {
             excludes += "**/libandroidx.graphics.path.so"
             excludes += "**/libdatastore_shared_counter.so"
+        }
+        // SIZE1: legacy packaging keeps classes.dex deflated in the APK (~2×
+        // smaller download); the uncompressed-dex mmap benefit matters mostly
+        // on API 30+, and Play serves the AAB splits anyway.
+        dex {
+            useLegacyPackaging = true
         }
     }
 
@@ -210,7 +223,6 @@ dependencies {
     implementation(libs.lifecycle.runtime.ktx)
     implementation(libs.lifecycle.process)
     implementation(libs.lifecycle.runtime.compose)
-    implementation(libs.navigation.compose)
 
     // Media3 (ExoPlayer) — player, no native decoders (gate G4).
     // media3-extractor is pure-Java (no .so); the MP3 index-seeking flag (3.5) needs it.
@@ -229,7 +241,6 @@ dependencies {
     // R.raw.aboutlibraries.
     implementation(libs.aboutlibraries.compose.m3)
     implementation(libs.coil.compose)
-    implementation(libs.coil.video)
     implementation(libs.kotlinx.coroutines.android)
 
     // Unit tests

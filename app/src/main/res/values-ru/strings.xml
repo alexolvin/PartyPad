@@ -9,6 +9,11 @@
     <string name="settings_back">Назад</string>
     <string name="settings_grid_long">Длинная сторона</string>
     <string name="settings_grid_short">Короткая сторона</string>
+    <string name="settings_grid_pages">Страницы</string>
+    <string name="page_name_dialog_title">Имя страницы</string>
+    <string name="page_name_save">Сохранить</string>
+    <string name="page_name_cancel">Отмена</string>
+    <string name="settings_pages_blocked">Нельзя уменьшить: на странице %1$d есть данные</string>
     <string name="settings_step_minus">−</string>
     <string name="settings_step_plus">+</string>
     <!-- REL1 §1: подтверждение уменьшения сетки — счётчик плиток через plurals (ru: one/few/many/other). -->
@@ -120,11 +125,10 @@
     <string name="editor_fade_in">Нарастание</string>
     <string name="editor_fade_out">Затухание</string>
     <string name="editor_volume">Громкость</string>
-    <string name="editor_fade_value">%1$.1f с</string>
+    <string name="editor_fade_value">%1$.1f</string>
     <string name="editor_gain_value">%1$+.1f</string>
     <string name="editor_gain_value_zero">0</string>
     <string name="main_title">Party Pad</string>
-    <string name="tile_stop_button">Остановить</string>
     <string name="editor_browse">Выбрать</string>
     <!-- DS2 §3.8: ряд воспроизведения — contentDescription + подсказка по долгому нажатию -->
     <string name="editor_pb_from_start">С начала</string>
@@ -174,4 +178,8 @@
     <string name="editor_feedback_link">Предложите улучшение!</string>
     <string name="feedback_subject">PartyPad %1$s — отзыв</string>
     <string name="feedback_body">Версия приложения: %1$s\nAndroid: %2$s\nУстройство: %3$s\nЯзык: %4$s\n\n</string>
+    <string name="state_paused">пауза</string>
+    <string name="tile_button_pause">Пауза</string>
+    <string name="tile_button_resume">Продолжить</string>
+    <string name="tile_duration_desc">Длительность: %d с</string>
 </resources>

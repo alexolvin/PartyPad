@@ -132,8 +132,10 @@ object PpadArchive {
      * 3. `manifest.json` parses, `format == "partypad"`,
      *    `1 <= format_version <= [Tunables.ppadMaxFormatVersion]`;
      * 4. every file the manifest references is present in the archive;
-     * 5. the tile list is structurally sound: exactly [Tunables.totalTiles]
-     *    entries, unique positions inside 0..27 (the store invariant, 3.1).
+     * 5. the tile list is structurally sound: at most [Tunables.totalTiles]
+     *    entries, unique positions inside the store range (the store
+     *    invariant, 3.1; PGN1 — older documents carry fewer rows and are
+     *    padded empty on import).
      *
      * Throws [PpadException] with the matching kind on the first violation;
      * [extractDir] is left for the caller to delete.
@@ -174,8 +176,12 @@ object PpadArchive {
             if (manifest.formatVersion < FORMAT_VERSION_MIN) {
                 throw PpadException(PpadErrorKind.INVALID_ARCHIVE)
             }
+            // PGN1: v1–v3 documents carry the old 28-row store; the paged
+            // import pads the missing positions empty (GridPaging.padToStore).
+            // A document may therefore carry FEWER rows than the store, but
+            // never more, and positions stay unique and inside the store.
             val positions = manifest.tiles.map { it.position }
-            if (manifest.tiles.size != Tunables.totalTiles ||
+            if (manifest.tiles.size > Tunables.totalTiles ||
                 positions.toSet().size != positions.size ||
                 positions.any { it !in 0 until Tunables.totalTiles }
             ) {

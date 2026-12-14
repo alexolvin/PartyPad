@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -76,6 +77,7 @@ import io.github.alexolvin.partypad.config.Tunables
 import io.github.alexolvin.partypad.media.PhotoBounds
 import io.github.alexolvin.partypad.domain.NameLimit
 import io.github.alexolvin.partypad.domain.PhotoTransform
+import io.github.alexolvin.partypad.domain.clipSeconds
 import io.github.alexolvin.partypad.domain.PlaybackState
 import io.github.alexolvin.partypad.domain.PlaybackUiState
 import io.github.alexolvin.partypad.domain.Tile
@@ -94,7 +96,9 @@ import kotlin.math.min
  * not a copy. In grid mode the tile is the tap target (3.2): the photo fills
  * the tile (Crop by the stored frame), a 2 dp colour frame, the bottom scrim
  * with the colour circle + name caption, and the music-off mark on a track-less
- * tile; the playing tile adds the colour glow and the round stop button. In
+ * tile; the playing tile adds the colour glow and the round pause/play button
+ * (PLAY1 §1), and every audio tile carries its clip length in whole seconds at
+ * the top-right corner (PLAY1 §2). In
  * editing mode the badges drop out, the name becomes a text field on the tile
  * caption ([onNameChange]), a pencil chip opens the photo sheet
  * ([onPencilClick]) and the photo itself becomes a pan/zoom surface whose
@@ -115,6 +119,11 @@ fun TileView(
     onTileTap: (Tile) -> Unit,
     onTileLongTap: (Tile) -> Unit,
     modifier: Modifier = Modifier,
+    // PLAY1 §1: the round button over a playing tile pauses the clip; while
+    // paused the button (and any tap on the tile) resumes it. The grid routes
+    // it through the engine; the editor preview (playback = null) never shows
+    // the button.
+    onPlayPause: (Tile) -> Unit = { onTileTap(it) },
     editing: Boolean = false,
     onNameChange: (String) -> Unit = {},
     onPencilClick: () -> Unit = {},
@@ -146,10 +155,15 @@ fun TileView(
     // while a tile plays, and the localized description is pure string work
     // (T-P6-4 janky-frames regression).
     val ctx = LocalContext.current
+    // PLAY1 §1: the clip is transport-paused — the button shows the play
+    // triangle and any tap on the tile resumes it.
+    val paused = playback?.paused == true
     // Configuration-aware (lint G7): the localized state label is read through
     // stringResource, which recomposes on locale change; the expensive part —
     // the full description formatting — stays cached per state below.
-    val stateText = stringResource(playbackStateRes(playback))
+    val stateText = stringResource(
+        if (paused) R.string.state_paused else playbackStateRes(playback),
+    )
     val tileDesc = remember(tile?.name, position, stateText) {
         tileContentDescription(tile, position, stateText, ctx)
     }
@@ -195,6 +209,7 @@ fun TileView(
                     // (the arc itself is gone in DS1 §1.6 — the semantics stay).
                     this[TileSemantics.PlaybackStateKey] = (playback?.state ?: PlaybackState.IDLE).name
                     this[TileSemantics.ProgressArcDegKey] = arcDegFor(playback)
+                    this[TileSemantics.PausedKey] = paused
                     // T-P8-5: the tile announces "Tile N, <name>, <state>" (ru: «Плитка N,
                     // <имя>, <состояние>»); track-less tiles drop the empty name segment.
                     contentDescription = tileDesc
@@ -233,17 +248,35 @@ fun TileView(
                 PencilChip(onClick = onPencilClick, modifier = Modifier.align(Alignment.TopEnd))
             }
         }
-        // DS1 §1.6: the round stop button over a playing tile — outside the
-        // clipped tile box so the 40 dp circle is not cut by the 16 dp corners.
+        // DS1 §1.6: the round pause/play button over a playing tile — outside
+        // the clipped tile box so the 40 dp circle is not cut by the 16 dp
+        // corners. PLAY1 §1: it pauses the clip and swaps to the play triangle.
         if (playing) {
-            StopButton(
-                onClick = { tile?.let(onTileTap) },
+            PlayPauseButton(
+                paused = paused,
+                onClick = { tile?.let(onPlayPause) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(
                         ThemeTokens.playingButtonInsetDp,
                     ),
             )
+        }
+        // PLAY1 §2: the clip length in whole seconds at the tile's top-right
+        // corner (the owner's badge); the fraction is dropped (clipSeconds).
+        if (!editing) {
+            tile?.clipSeconds()?.let { seconds ->
+                val desc = stringResource(R.string.tile_duration_desc, seconds)
+                Text(
+                    text = seconds.toString(),
+                    color = Color.White,
+                    fontSize = ThemeTokens.tileDurationSp,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(ThemeTokens.playingButtonInsetDp)
+                        .semantics { contentDescription = desc },
+                )
+            }
         }
     }
 }
@@ -290,12 +323,20 @@ private fun arcDegFor(playback: PlaybackUiState?): Float {
 }
 
 /**
- * DS1 §1.6: the round stop button over a playing tile — a semi-transparent dark
- * circle with a white pause glyph; tapping it runs the tile tap (stop).
+ * PLAY1 §1 / DS1 §1.6: the round button over a playing tile — a
+ * semi-transparent dark circle with the white pause glyph while the clip
+ * plays and the white play triangle while it is paused. Tapping it pauses or
+ * resumes the clip; the tile tap itself keeps the old smooth stop (3.2).
  */
 @Composable
-private fun StopButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val description = stringResource(R.string.tile_stop_button)
+private fun PlayPauseButton(
+    paused: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val description = stringResource(
+        if (paused) R.string.tile_button_resume else R.string.tile_button_pause,
+    )
     Box(
         modifier = modifier
             .composeTestTag("btn_stop")
@@ -307,25 +348,41 @@ private fun StopButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val bar = ThemeTokens.pauseBarWidthDp.toPx()
-            val gap = ThemeTokens.pauseBarGapDp.toPx()
-            val h = size.height * ThemeTokens.pauseBarHeightFraction
-            val halfW = size.width / Tunables.halfDivisor.toFloat()
-            val top = size.height / Tunables.halfDivisor.toFloat() - h / Tunables.halfDivisor.toFloat()
-            val corner = CornerRadius(ThemeTokens.pauseBarCornerRadiusDp.toPx())
             val ink = Color.White
-            drawRoundRect(
-                ink,
-                topLeft = Offset(halfW - gap / Tunables.halfDivisor.toFloat() - bar, top),
-                size = Size(bar, h),
-                cornerRadius = corner,
-            )
-            drawRoundRect(
-                ink,
-                topLeft = Offset(halfW + gap / Tunables.halfDivisor.toFloat(), top),
-                size = Size(bar, h),
-                cornerRadius = corner,
-            )
+            if (paused) {
+                // PLAY1 §1: the play triangle, optically centred — the
+                // centroid of a right-pointing triangle sits a third of the
+                // way in, so the shape nudges right of the geometric centre.
+                val s = size.width * ThemeTokens.playGlyphFraction
+                val cx = size.width / Tunables.halfDivisor.toFloat() + s * 0.08f
+                val cy = size.height / Tunables.halfDivisor.toFloat()
+                val triangle = Path().apply {
+                    moveTo(cx - s * 0.45f, cy - s * 0.55f)
+                    lineTo(cx + s * 0.55f, cy)
+                    lineTo(cx - s * 0.45f, cy + s * 0.55f)
+                    close()
+                }
+                drawPath(triangle, ink)
+            } else {
+                val bar = ThemeTokens.pauseBarWidthDp.toPx()
+                val gap = ThemeTokens.pauseBarGapDp.toPx()
+                val h = size.height * ThemeTokens.pauseBarHeightFraction
+                val halfW = size.width / Tunables.halfDivisor.toFloat()
+                val top = size.height / Tunables.halfDivisor.toFloat() - h / Tunables.halfDivisor.toFloat()
+                val corner = CornerRadius(ThemeTokens.pauseBarCornerRadiusDp.toPx())
+                drawRoundRect(
+                    ink,
+                    topLeft = Offset(halfW - gap / Tunables.halfDivisor.toFloat() - bar, top),
+                    size = Size(bar, h),
+                    cornerRadius = corner,
+                )
+                drawRoundRect(
+                    ink,
+                    topLeft = Offset(halfW + gap / Tunables.halfDivisor.toFloat(), top),
+                    size = Size(bar, h),
+                    cornerRadius = corner,
+                )
+            }
         }
     }
 }

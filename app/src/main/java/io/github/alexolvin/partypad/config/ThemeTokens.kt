@@ -91,11 +91,10 @@ object ThemeTokens {
         val editorCardFill: Color,
         val editorCardOutline: Color,
         val editorSliderInactive: Color,
-        val editorSliderThumb: Color,
         /** The round EQ thumb: light in the dark theme so it does not blend
-         *  into the dark panel (owner, 2026-12-13). */
+         *  into the dark panel (owner, 2026-12-13). EDT1 §1: the param
+         *  regulators' round thumbs use the same colour — one handle family. */
         val editorEqThumb: Color,
-        val editorSliderValueInk: Color,
         /** ICON1b §4: the check tint pinned per theme — the dark palette sets
          *  white (mockup); null falls back to the luminance rule of
          *  [editorCheckTint] (light palette keeps its DS3 behaviour). */
@@ -175,9 +174,7 @@ object ThemeTokens {
         editorCardFill = Color(0xFF141623),
         editorCardOutline = Color(0xFF2D2F3E),
         editorSliderInactive = Color(0xFF2F3044),
-        editorSliderThumb = Color(0xFF151724),
         editorEqThumb = Color(0xFFECEAF2),
-        editorSliderValueInk = Color(0xFFECEAF2),
         editorColorCheckInk = Color.White,
         fieldText = Color.White,
         playingButtonFill = Color(0xFF45424E),
@@ -230,9 +227,7 @@ object ThemeTokens {
         editorCardFill = Color.White,
         editorCardOutline = Color(0xFFD9D6E3),
         editorSliderInactive = Color(0xFFD9D6E3),
-        editorSliderThumb = Color(0xFF151724),
         editorEqThumb = Color(0xFF151724),
-        editorSliderValueInk = Color(0xFFECEAF2),
         fieldText = Color(0xFF1D1B20),
         playingButtonFill = Color.Black.copy(alpha = 0.45f),
     ).let { it.copy(licenseBadgeContainer = it.primary, licenseBadgeContent = it.onPrimary) }
@@ -258,6 +253,18 @@ object ThemeTokens {
     val gridGapDp = 12.dp
     /** Edge margins of the grid (DS1 §1.4: «поля по краям 16 dp»). */
     val gridMarginDp = 16.dp
+
+    // --- PGN1: page dots (bottom indicator of the paged grid) ---------------
+    /** Diameter of a page-indicator dot. */
+    val gridPageDotSizeDp = 8.dp
+    /** Gap between two page-indicator dots. */
+    val gridPageDotGapDp = 8.dp
+    /** Inactive-dot ink opacity (the active dot uses full ink). */
+    val gridPageDotInactiveAlpha = 0.35f
+    /** The single gap of the dot row (PGN3, owner 2026-12-14): from the
+     *  tiles' bottom edge down to the dots' top, and from the dots' bottom to
+     *  the screen edge. The row hugs the tiles instead of the screen edge. */
+    val gridPageDotsBottomDp = 4.dp
 
     // --- Tile name: auto-fit between min and max (3.1) ---------------------
     // DS1 §1.5: the caption chrome reserves 56dp (two 12dp insets + the 24dp
@@ -316,6 +323,10 @@ object ThemeTokens {
     val pauseBarHeightFraction = 0.45f
     /** Pause glyph bar corner radius. */
     val pauseBarCornerRadiusDp = 2.dp
+    /** Play-glyph triangle size as a fraction of the button (PLAY1 §1). */
+    val playGlyphFraction = 0.42f
+    /** Duration badge text size, tile top-right corner (PLAY1 §2: ~11 sp). */
+    val tileDurationSp = 11.sp
 
     // --- music_off glyph geometry (DS1 §1.5; fractions of the icon box) -----
     // The glyph is drawn by hand (no icons-extended dependency): a note head,
@@ -334,8 +345,9 @@ object ThemeTokens {
     // --- DS1 screens / editor typography (§1.1, §2.1, §2) -------------------
     /** «Party Pad» title size in the grid top bar (DS2 §2.1: ~21 sp). */
     val topBarTitleSp = 21.sp
-    /** Height of the grid top-bar row: title + «≡» on one row (DS2 §2.1). */
-    val topBarRowDp = 56.dp
+    /** Height of the grid top-bar row: title + «≡» on one row. DS2 §2.1 fixed
+     *  56 dp; owner 2026-12-14: 48 dp — the tiles hug the title closer. */
+    val topBarRowDp = 48.dp
     /** «≡» menu glyph size in the grid top bar (DS1 §1.1). */
     val topBarMenuIconDp = 28.dp
     /** «Tile settings» title size (DS2 §3.1: ~23 sp, regular weight). */
@@ -654,27 +666,10 @@ object ThemeTokens {
     val editorTightGapCount = 2
     /** ICON1 §3.1: fraction of the band width the top glow spreads over. */
     val editorGlowRadiusFraction = 0.45f
-    /** ICON1 §3.3: the regulator track — 37 dp high rounded rectangle. */
+    /** §3.6: the regulator row — the label above plus this tall touch zone
+     *  below. EDT1 §1 moved the track to the EQ's thin-line design, so the
+     *  37 dp height now only keeps the touch target finger-sized. */
     val editorRegulatorTrackHeightDp = 37.dp
-    /** ICON1 §3.3: track corner — a rounded rectangle, not a pill (≤ 8 dp). */
-    val editorRegulatorTrackCornerDp = 6.dp
-    /** ICON1b §2: the thumb width = the widest value text of this regulator
-     *  (measured at composition) + [editorRegulatorThumbPadDp] on each side;
-     *  one width for all positions, so the thumb never jumps. */
-    val editorRegulatorThumbPadDp = 8.dp
-    /** ICON1b §2: the pad is present on both sides of the text. */
-    val editorRegulatorThumbPadSides = 2
-    /** ICON1 §3.3: thumb height = track height − 2 × the inset. */
-    val editorRegulatorThumbHeightDp = 27.dp
-    val editorRegulatorThumbCornerDp = 5.dp
-    /** ICON1 §3.3: gap between the thumb edge and the track edge at the
-     *  extremes — the thumb never leaves the track, so a narrow accent
-     *  strip stays visible at min and max. */
-    val editorRegulatorThumbInsetDp = 5.dp
-    /** ICON1 §3.3: the inset is present on both track ends (left + right). */
-    val editorRegulatorInsetSides = 2
-    /** §3.6: the value text inside the thumb. */
-    val editorRegulatorValueSp = 14.sp
     /** §3.6: gap between the regulator label and its track. */
     val editorRegulatorLabelGapDp = 4.dp
 

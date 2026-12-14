@@ -5,6 +5,55 @@ All notable changes to this project are documented in this file.
 Versions follow the project scheme `<year>.<major>.<minor>.<patch>` (Tesla-style),
 not strict SemVer. The scheme is described in the project's contribution docs.
 
+## [2026.1.5] - 2026-12-14
+
+Feature release after 2026.1.4: pad pages with swipe paging and page names,
+tile pause/resume with a clip-length badge, parameter regulators in the
+equalizer's handle design with an EQ reset on double tap, and a 37% smaller
+release APK. PGN2, PGN3, PLAY1 and EDT1 confirmed by the owner on the phone.
+
+### Added
+
+- Pad pages (`PGN1`): the page count is a third stepper in the grid-size
+  sheet next to the columns and rows steppers (1–5, default 1); shrinking a
+  page that still holds data is blocked with a warning naming the first
+  blocked page. A swipe anywhere below the title flips pages; dot
+  indicators sit at the bottom of the screen and a tap on a dot jumps to
+  that page. The store always holds the full 140 tiles, so an old 28-row
+  install gains empty pages without data loss, and tile numbers run through
+  across pages. `.ppad` format v4 carries `grid_pages`.
+- Page names (`PGN2`): a long press on the page title renames the page —
+  five `page_name_0..4` slots in DataStore behind a rename dialog; the
+  names travel with the `.ppad` archive.
+- Tile pause/resume (`PLAY1`): the stop button becomes a pause/play button —
+  a tap on a playing tile pauses the clip at the transport level, and a tap
+  anywhere on the paused tile resumes from that position; the clip-end fade
+  watcher freezes while paused and re-anchors on resume. A tile with audio
+  shows its clip length in whole seconds (no fraction) in the top-right
+  corner.
+- EQ-style parameter regulators and EQ reset (`EDT1`): fade-in, volume and
+  fade-out on the tile properties page use the equalizer's handle design —
+  a thin 4 dp track with an accent fill up to the thumb and a round thumb
+  sized to the label row; the current value is printed in the label
+  («Нарастание (0.5)», «Громкость (−3.5)»). A double tap anywhere on the
+  equalizer panel resets all five bands to 0 dB through the same persist +
+  live-retarget path as a single band move; the equalizer stays in the
+  audio chain and copies the buffer byte-identically while flat.
+
+### Changed
+
+- Page dots and title row (`PGN2`, `PGN3`): the dot row lives inside the
+  existing DS4 gap with a uniform 4 dp spacing above and below the dots;
+  the home-screen title row shrank from 56 dp to 48 dp, bringing the tiles
+  8 dp closer to the title.
+- Release APK size (`SIZE1`): 4 905 673 → 3 067 441 bytes at the experiment
+  checkpoint (−37%); the shipped 2026.1.5 APK is 3 133 029 bytes (−36% vs
+  2026.1.4) — dex compressed inside the zip
+  (`packaging.dex.useLegacyPackaging`), lossless WebP icon layers, unused
+  dependencies dropped (`navigation-compose`, `coil-video`) and packaging
+  excludes. The Play AAB keeps its size (~6.8 MB): Play serves split APKs
+  from it.
+
 ## [2026.1.4] - 2026-12-13
 
 Fix release: the owner's «кадрирование снова сломано» complaint (CROP1). The

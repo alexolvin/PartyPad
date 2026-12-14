@@ -22,7 +22,7 @@ import org.junit.Test
  */
 class GridShrinkerTest {
 
-    /** The 28-row store with [dataAt] positions carrying a name. */
+    /** The full paged store with [dataAt] positions carrying a name. */
     private fun storeWithData(vararg dataAt: Int): List<Tile> =
         defaultTiles().map { tile ->
             if (tile.position in dataAt) tile.copy(name = "n${tile.position}") else tile

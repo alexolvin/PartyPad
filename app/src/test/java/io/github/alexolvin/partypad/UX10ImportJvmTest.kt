@@ -85,7 +85,7 @@ class UX10ImportJvmTest {
     private suspend fun seed() {
         database.withTransaction {
             database.tiles().deleteAll()
-            tileRepository.upsertAll(TestFixtures.knownTiles28())
+            tileRepository.upsertAll(TestFixtures.knownStore())
         }
         settings.setGridLong(Tunables.gridLongDefault)
         settings.setGridShort(Tunables.gridShortDefault)
@@ -409,13 +409,14 @@ class UX10ImportJvmTest {
             )
             val file = File(File(ctx.filesDir, "export").apply { mkdirs() }, "ux12-v3.ppad")
             ppadBackup.exportToStream(FileOutputStream(file)) { _, _ -> }
-            // The manifest is format_version 3 and carries eq_db_x10 per tile.
+            // The manifest carries the current format_version (v4 since PGN1
+            // added grid_pages) and eq_db_x10 per tile.
             java.util.zip.ZipFile(file).use { z ->
                 val man = JSONObject(
                     z.getInputStream(z.getEntry("manifest.json")).readBytes()
                         .toString(Charsets.UTF_8),
                 )
-                assertEquals(3, man.getInt("format_version"))
+                assertEquals(Tunables.ppadFormatVersion, man.getInt("format_version"))
                 val tiles = man.getJSONArray("tiles")
                 var found = false
                 for (i in 0 until tiles.length()) {
@@ -469,6 +470,118 @@ class UX10ImportJvmTest {
             assertEquals(Tunables.totalTiles, rows)
             val t0 = tileRepository.loadAll().first { it.position == 0 }
             assertEquals(listOf(120, -120, 120, 0, -120), t0.eqDbX10)
+        }
+    }
+
+    // ---- PGN1: a genuine 28-row v3 document (the 2026.1.x export shape) --------
+
+    @Test
+    fun v3_28RowDocumentImportsIntoFullStore() {
+        runBlocking {
+            seed()
+            // The exact shape the 2026.1.x builds exported: format_version 3,
+            // the old 28-row store, color_key + eq_db_x10 per tile, no
+            // grid_pages in settings.
+            val tilesArray = JSONArray()
+            for (pos in 0 until 28) {
+                val o = JSONObject()
+                    .put("position", pos)
+                    .put("name", if (pos < 3) "T$pos" else "")
+                    .put(
+                        "color_key",
+                        when (pos) {
+                            0 -> TileColor.PINK.key
+                            1 -> TileColor.BLUE.key
+                            else -> TileColor.GREY.key
+                        },
+                    )
+                    .put("photo", JSONObject.NULL)
+                    .put("track", JSONObject.NULL)
+                    .put("fade_in_ms", 300)
+                    .put("fade_out_ms", 1500)
+                    .put("gain_db_x10", 25)
+                if (pos == 0) {
+                    o.put(
+                        "eq_db_x10",
+                        JSONArray().put(30).put(-45).put(0).put(60).put(-15),
+                    )
+                }
+                tilesArray.put(o)
+            }
+            val doc = JSONObject()
+                .put("format", "partypad")
+                .put("format_version", 3)
+                .put("app_version", "2026.1.4")
+                .put("created_utc", "")
+                .put(
+                    "settings",
+                    JSONObject()
+                        .put("grid_long", 6)
+                        .put("grid_short", 3)
+                        .put("theme_mode", ThemeMode.DARK.tag),
+                )
+                .put("tiles", tilesArray)
+            val file = File(File(ctx.filesDir, "export").apply { mkdirs() }, "pgn1-v3-28.ppad")
+            PpadArchive.build(FileOutputStream(file), doc.toString(), emptyList())
+
+            val rows = ppadBackup.importFromStream(FileInputStream(file))
+            assertEquals(Tunables.totalTiles, rows)
+            val after = tileRepository.loadAll()
+            assertEquals(Tunables.totalTiles, after.size)
+            // The archive's 28 rows keep their data, clamps included.
+            val t0 = after.first { it.position == 0 }
+            assertEquals("T0", t0.name)
+            assertEquals(TileColor.PINK, t0.color)
+            assertEquals(listOf(30, -45, 0, 60, -15), t0.eqDbX10)
+            assertEquals(300, t0.fadeInMs)
+            assertEquals(TileColor.BLUE, after.first { it.position == 1 }.color)
+            assertEquals(TileColor.GREY, after.first { it.position == 27 }.color)
+            // The store tail is padded with empty grey tiles.
+            for (pos in 28 until Tunables.totalTiles) {
+                val t = after.first { it.position == pos }
+                assertEquals("tile $pos", TileColor.GREY, t.color)
+                assertEquals("", t.name)
+                assertNull(t.audioUri)
+            }
+            // Settings travel with the archive; the page count is the store
+            // default — a v3 document has no grid_pages.
+            assertEquals(6, settings.gridLong.first())
+            assertEquals(3, settings.gridShort.first())
+            assertEquals(ThemeMode.DARK.tag, settings.themeMode.first())
+            assertEquals(Tunables.gridPagesDefault, settings.gridPages.first())
+            // PGN2: a v3 document carries no page_names — every slot empty.
+            assertEquals(List(Tunables.gridPagesMax) { "" }, settings.pageNames.first())
+        }
+    }
+
+    // ---- PGN2: page names travel with the archive -------------------------------
+
+    @Test
+    fun pageNamesTravelWithTheArchive() {
+        runBlocking {
+            seed()
+            settings.setPageName(0, "Вечер")
+            settings.setPageName(4, "Финал")
+            val file = File(File(ctx.filesDir, "export").apply { mkdirs() }, "pgn2-names.ppad")
+            ppadBackup.exportToStream(FileOutputStream(file)) { _, _ -> }
+            // The manifest carries the five slots, unnamed ones as "".
+            java.util.zip.ZipFile(file).use { z ->
+                val man = JSONObject(
+                    z.getInputStream(z.getEntry("manifest.json")).readBytes()
+                        .toString(Charsets.UTF_8),
+                )
+                val arr = man.getJSONObject("settings").getJSONArray("page_names")
+                assertEquals(Tunables.gridPagesMax, arr.length())
+                assertEquals("Вечер", arr.getString(0))
+                assertEquals("", arr.getString(1))
+                assertEquals("Финал", arr.getString(4))
+            }
+            // Wipe the local names, import the archive back.
+            settings.setPageName(0, "")
+            settings.setPageName(4, "")
+            assertEquals(List(Tunables.gridPagesMax) { "" }, settings.pageNames.first())
+            ppadBackup.importFromStream(FileInputStream(file))
+            assertEquals(listOf("Вечер", "", "", "", "Финал"), settings.pageNames.first())
         }
     }
 

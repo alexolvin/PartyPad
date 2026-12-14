@@ -14,7 +14,10 @@ import org.json.JSONObject
  * position. Since `format_version` 2 the tile carries `color_key` (the
  * lowercase [TileColor] key); since `format_version` 3 it carries
  * `eq_db_x10` (UX12 §2 — five equalizer bands in tenths of a dB; a v1–v2
- * document imports with zero bands). A v1 document's `gender` is translated
+ * document imports with zero bands). Since `format_version` 4 the settings
+ * carry `grid_pages` (PGN1 — the paged grid; a v1–v3 document imports with
+ * the store default page count and its tile rows padded empty up to the full
+ * store). A v1 document's `gender` is translated
  * on import by the same map as the Room migration (MALE→blue, FEMALE→pink,
  * NONE→grey). The settings object holds every DataStore key except
  * `app_locale`.
@@ -57,8 +60,14 @@ data class PpadManifest(
     val createdUtc: String,
     val gridLong: Int?,
     val gridShort: Int?,
+    /** PGN1: the page count (format v4); a v1–v3 document has none — the
+     *  store default applies on import. */
+    val gridPages: Int? = null,
     val themeMode: String?,
     val bgColor: String? = null,
+    /** PGN2: per-page names ("" = not renamed); absent in documents older
+     *  than the feature — the store default (no names) applies on import. */
+    val pageNames: List<String> = emptyList(),
     val tiles: List<PpadTileEntry>,
 )
 
@@ -104,8 +113,16 @@ fun PpadManifest.toJsonObject(): JSONObject {
     val settings = JSONObject()
         .put("grid_long", gridLong)
         .put("grid_short", gridShort)
+        .put("grid_pages", gridPages)
     themeMode?.let { settings.put("theme_mode", it) }
     bgColor?.let { settings.put("bg_color", it) }
+    // PGN2: page names travel with the archive; the key is omitted entirely
+    // when no page is renamed (documents stay byte-lean).
+    if (pageNames.any { it.isNotBlank() }) {
+        val namesArray = JSONArray()
+        pageNames.take(Tunables.gridPagesMax).forEach { namesArray.put(it) }
+        settings.put("page_names", namesArray)
+    }
     return JSONObject()
         .put("format", format)
         .put("format_version", formatVersion)
@@ -174,10 +191,17 @@ fun JSONObject.toManifest(): PpadManifest {
         createdUtc = optString("created_utc", ""),
         gridLong = settings.optIntOrNull("grid_long"),
         gridShort = settings.optIntOrNull("grid_short"),
+        // PGN1: a v1–v3 document has no grid_pages — null, the store default applies.
+        gridPages = settings.optIntOrNull("grid_pages"),
         themeMode = settings.optStringOrNull("theme_mode"),
         // DS4 §4: an unknown background key imports as `color:auto`; a legacy
         // bare key gains the `color:` prefix.
         bgColor = settings.optStringOrNull("bg_color")?.let { AppBackground.normalizeKey(it) },
+        // PGN2: a document without page_names (everything before PGN2) imports
+        // with no names; a short array pads with empty entries.
+        pageNames = settings.optJSONArray("page_names")?.let { arr ->
+            (0 until Tunables.gridPagesMax).map { i -> arr.optString(i, "") }
+        } ?: emptyList(),
         tiles = tiles,
     )
 }

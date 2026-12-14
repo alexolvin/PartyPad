@@ -43,8 +43,9 @@ import org.junit.Test
  * T-PP-1: six non-default tiles (photos, tracks in four formats, non-default
  * A/D/gain, pan/zoom) → export → clear → import; the tile rows must come back
  * equal (id/uri/path/updated_at excluded) and every track/photo file must
- * match its source SHA-256. T-PP-2: zip-slip, `format_version: 4` (the current
- * format is 3, UX12 §2), a missing track file and a corrupted ZIP are each
+ * match its source SHA-256. T-PP-2: zip-slip, a future `format_version` (one
+ * past [io.github.alexolvin.partypad.config.Tunables.ppadMaxFormatVersion]), a
+ * missing track file and a corrupted ZIP are each
  * rejected with their typed kind and leave the DB + files byte-identical. T-PP-3: a tile whose track file died
  * before the export is exported WITHOUT its track («без трека: 1») and the
  * archive still imports.
@@ -263,12 +264,12 @@ class PpadBackupTest {
         }
         assertRejected(slip, PpadErrorKind.INVALID_ARCHIVE, before)
 
-        // 2. A manifest from a newer format_version (the current one is
-        // Tunables.ppadFormatVersion = 3, so 4 is «from the future»).
+        // 2. A manifest from a newer format_version (one past the current
+        // Tunables.ppadMaxFormatVersion is «from the future»).
         val newer = File(badDir, "newer.ppad")
         PpadArchive.build(
             FileOutputStream(newer),
-            """{"format":"partypad","format_version":4,"tiles":[]}""",
+            """{"format":"partypad","format_version":${Tunables.ppadMaxFormatVersion + 1},"tiles":[]}""",
             emptyList(),
         )
         assertRejected(newer, PpadErrorKind.NEWER_VERSION, before)

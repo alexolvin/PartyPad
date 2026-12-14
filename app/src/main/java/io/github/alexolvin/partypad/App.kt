@@ -1,7 +1,6 @@
 package io.github.alexolvin.partypad
 
 import android.app.Application
-import io.github.alexolvin.partypad.domain.defaultTiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,11 +17,11 @@ class App : Application(), PartyPadApplication {
     override fun onCreate() {
         super.onCreate()
         container = ProdAppContainer(this)
-        // 3.1: the store always holds the 28 tiles; seed them on first run.
+        // 3.1 / PGN1: the store always holds Tunables.totalTiles tiles; a fresh
+        // install seeds the whole set, an upgrade from the 28-row store adds
+        // only the missing positions (existing rows keep their data).
         scope.launch {
-            if (container.tileRepository.count() == 0) {
-                container.tileRepository.upsertAll(defaultTiles())
-            }
+            container.tileRepository.ensureStoreSize()
         }
     }
 }

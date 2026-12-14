@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -98,7 +99,9 @@ import io.github.alexolvin.partypad.config.BackgroundChoice
 import io.github.alexolvin.partypad.config.ThemeMode
 import io.github.alexolvin.partypad.config.ThemeTokens
 import io.github.alexolvin.partypad.config.Tunables
+import io.github.alexolvin.partypad.domain.GridPaging
 import io.github.alexolvin.partypad.domain.GridShrinker
+import io.github.alexolvin.partypad.domain.GridSpec
 import io.github.alexolvin.partypad.domain.Tile
 import io.github.alexolvin.partypad.media.StorageAccess
 import io.github.alexolvin.partypad.ui.common.feedbackClick
@@ -171,6 +174,8 @@ private fun SettingsMain(
     val scope = rememberCoroutineScope()
     val gridLong by settings.gridLong.collectAsState(initial = Tunables.gridLongDefault)
     val gridShort by settings.gridShort.collectAsState(initial = Tunables.gridShortDefault)
+    // PGN1: the page count of the main-screen pager.
+    val gridPages by settings.gridPages.collectAsState(initial = Tunables.gridPagesDefault)
     // DS4 §4: the picked background (colour or image); null/unknown == auto.
     val current = AppBackground.fromKey(bgColor)
     val themeTag by settings.themeMode.collectAsState(initial = null)
@@ -185,7 +190,10 @@ private fun SettingsMain(
 
     fun requestGridShrink(newLong: Int, newShort: Int) {
         scope.launch {
-            val plan = GridShrinker.plan(container.tileRepository.loadAll(), newLong * newShort)
+            // PGN1: the capacity is the whole paged window, so a row/column
+            // shrink keeps every page's data tiles.
+            val capacity = GridPaging.capacity(GridSpec(newLong, newShort), gridPages)
+            val plan = GridShrinker.plan(container.tileRepository.loadAll(), capacity)
             if (!plan.hasDeletions) {
                 // §1.1/§1.4: every data tile fits — the moves go in one Room
                 // transaction first, the size after, so a failed write leaves
@@ -374,7 +382,13 @@ private fun SettingsMain(
                     SettingsRow(
                         icon = Icons.Filled.GridView,
                         title = stringResource(R.string.settings_row_grid_size),
-                        value = "$gridLong × $gridShort",
+                        // PGN1: the page count joins the summary once it grows
+                        // past one, so the row shows the whole window.
+                        value = if (gridPages > 1) {
+                            "$gridLong × $gridShort × $gridPages"
+                        } else {
+                            "$gridLong × $gridShort"
+                        },
                         onClick = { gridSheet = true },
                         testTag = "row_grid_size",
                     )
@@ -588,6 +602,40 @@ private fun SettingsMain(
                     scope.launch {
                         settings.setGridShort(
                             (gridShort + 1).coerceIn(Tunables.gridShortMin, Tunables.gridShortMax),
+                        )
+                    }
+                },
+                gridPages = gridPages,
+                onPagesMinus = {
+                    // PGN1: a page-count reduction is blocked while a data tile
+                    // still sits on a page that would disappear (owner decision:
+                    // warn, never delete silently).
+                    scope.launch {
+                        val newPages =
+                            (gridPages - 1).coerceIn(Tunables.gridPagesMin, Tunables.gridPagesMax)
+                        val blocked = GridPaging.firstBlockedPage(
+                            container.tileRepository.loadAll(),
+                            GridSpec(gridLong, gridShort),
+                            newPages,
+                        )
+                        if (blocked == null) {
+                            settings.setGridPages(newPages)
+                        } else {
+                            Toast.makeText(
+                                context,
+                                // Gate G7: the string read goes through the
+                                // configuration-aware Resources holder, not
+                                // LocalContext (LocalContextGetResourceValueCall).
+                                res.getString(R.string.settings_pages_blocked, blocked),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
+                },
+                onPagesPlus = {
+                    scope.launch {
+                        settings.setGridPages(
+                            (gridPages + 1).coerceIn(Tunables.gridPagesMin, Tunables.gridPagesMax),
                         )
                     }
                 },
@@ -969,7 +1017,8 @@ private fun ThemeOptionRow(label: String, selected: Boolean, onClick: () -> Unit
     }
 }
 
-/** The grid-size bottom sheet: the two steppers with their REL1 shrink flow. */
+/** The grid-size bottom sheet: the three steppers with their REL1 shrink flow
+ *  (PGN1 adds the page count of the main-screen pager). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GridSheet(
@@ -979,6 +1028,9 @@ private fun GridSheet(
     onLongPlus: () -> Unit,
     onShortMinus: () -> Unit,
     onShortPlus: () -> Unit,
+    gridPages: Int,
+    onPagesMinus: () -> Unit,
+    onPagesPlus: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -1008,6 +1060,16 @@ private fun GridSheet(
                 plusTag = "stepper_short_plus",
                 onMinus = onShortMinus,
                 onPlus = onShortPlus,
+            )
+            StepperRow(
+                label = stringResource(R.string.settings_grid_pages),
+                value = gridPages.toString(),
+                minusEnabled = gridPages > Tunables.gridPagesMin,
+                plusEnabled = gridPages < Tunables.gridPagesMax,
+                minusTag = "stepper_pages_minus",
+                plusTag = "stepper_pages_plus",
+                onMinus = onPagesMinus,
+                onPlus = onPagesPlus,
             )
             Spacer(Modifier.height(ThemeTokens.screenPaddingDp))
         }

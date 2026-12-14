@@ -7,6 +7,11 @@
     <string name="settings_back">Назад</string>
     <string name="settings_grid_long">Довга сторона</string>
     <string name="settings_grid_short">Коротка сторона</string>
+    <string name="settings_grid_pages">Сторінки</string>
+    <string name="page_name_dialog_title">Назва сторінки</string>
+    <string name="page_name_save">Зберегти</string>
+    <string name="page_name_cancel">Скасувати</string>
+    <string name="settings_pages_blocked">Не можна зменшити: на сторінці %1$d є дані</string>
     <string name="settings_step_minus">−</string>
     <string name="settings_step_plus">+</string>
     <!-- REL1 §1: grid-shrink confirmation — the tile count via plurals (uk: one/few/many/other). -->
@@ -102,11 +107,10 @@
     <string name="editor_fade_in">Наростання</string>
     <string name="editor_fade_out">Затухання</string>
     <string name="editor_volume">Гучність</string>
-    <string name="editor_fade_value">%1$.1f s</string>
+    <string name="editor_fade_value">%1$.1f</string>
     <string name="editor_gain_value">%1$+.1f</string>
     <string name="editor_gain_value_zero">0</string>
     <string name="main_title">Party Pad</string>
-    <string name="tile_stop_button">Зупинити</string>
     <string name="editor_browse">Вибрати</string>
     <string name="editor_pb_from_start">З початку</string>
     <string name="editor_pb_from_pointer">З вказівника</string>
@@ -153,4 +157,8 @@
     <string name="editor_feedback_link">Запропонуйте покращення!</string>
     <string name="feedback_subject">PartyPad %1$s — відгук</string>
     <string name="feedback_body">Версія застосунку: %1$s\nAndroid: %2$s\nПристрій: %3$s\nМова: %4$s\n\n</string>
+    <string name="state_paused">пауза</string>
+    <string name="tile_button_pause">Пауза</string>
+    <string name="tile_button_resume">Продовжити</string>
+    <string name="tile_duration_desc">Тривалість: %d с</string>
 </resources>

@@ -17,6 +17,11 @@ val PlaybackState.isFading: Boolean
  *
  * @param tileId the tile the overlay belongs to (null when idle)
  * @param state the machine state to display
+ * @param paused PLAY1 §1: the active clip is transport-paused — the 3.2 table
+ * has no PAUSE row, so pause lives at the transport level (as for the editor
+ * preview) and the machine state keeps PLAYING/STARTING. The tile's round
+ * button then shows the play triangle and any tap resumes the clip from its
+ * position.
  * @param progress position / clip length, 0..1 — the progress-arc sweep fraction
  * @param overlayAlpha overlay opacity: 1 while active, the current fade volume while FADING (3.6)
  * @param phase pulse/spin phase 0..1, period = [io.github.alexolvin.partypad.config.Tunables.pulsePeriodMs]
@@ -24,6 +29,7 @@ val PlaybackState.isFading: Boolean
 data class PlaybackUiState(
     val tileId: String? = null,
     val state: PlaybackState = PlaybackState.IDLE,
+    val paused: Boolean = false,
     val progress: Float = 0f,
     val overlayAlpha: Float = 1f,
     val phase: Float = 0f,

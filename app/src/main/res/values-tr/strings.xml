@@ -7,6 +7,11 @@
     <string name="settings_back">Geri</string>
     <string name="settings_grid_long">Uzun kenar</string>
     <string name="settings_grid_short">Kısa kenar</string>
+    <string name="settings_grid_pages">Sayfalar</string>
+    <string name="page_name_dialog_title">Sayfa adı</string>
+    <string name="page_name_save">Kaydet</string>
+    <string name="page_name_cancel">İptal</string>
+    <string name="settings_pages_blocked">Sayfa sayısı azaltılamaz: %1$d numaralı sayfada hâlâ veri var</string>
     <string name="settings_step_minus">−</string>
     <string name="settings_step_plus">+</string>
     <!-- REL1 §1: grid-shrink confirmation — the tile count via plurals (tr: one/other). -->
@@ -96,11 +101,10 @@
     <string name="editor_fade_in">Giriş yumuşaması</string>
     <string name="editor_fade_out">Çıkış yumuşaması</string>
     <string name="editor_volume">Ses düzeyi</string>
-    <string name="editor_fade_value">%1$.1f s</string>
+    <string name="editor_fade_value">%1$.1f</string>
     <string name="editor_gain_value">%1$+.1f</string>
     <string name="editor_gain_value_zero">0</string>
     <string name="main_title">Party Pad</string>
-    <string name="tile_stop_button">Durdur</string>
     <string name="editor_browse">Gözat</string>
     <string name="editor_pb_from_start">Baştan</string>
     <string name="editor_pb_from_pointer">İmleçten</string>
@@ -147,4 +151,8 @@
     <string name="editor_feedback_link">Bir iyileştirme önerin!</string>
     <string name="feedback_subject">PartyPad %1$s — geri bildirim</string>
     <string name="feedback_body">Uygulama sürümü: %1$s\nAndroid: %2$s\nCihaz: %3$s\nDil: %4$s\n\n</string>
+    <string name="state_paused">duraklatıldı</string>
+    <string name="tile_button_pause">Duraklat</string>
+    <string name="tile_button_resume">Sürdür</string>
+    <string name="tile_duration_desc">Süre: %d sn</string>
 </resources>

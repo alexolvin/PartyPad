@@ -7,6 +7,11 @@
     <string name="settings_back">Zpět</string>
     <string name="settings_grid_long">Delší strana</string>
     <string name="settings_grid_short">Kratší strana</string>
+    <string name="settings_grid_pages">Stránky</string>
+    <string name="page_name_dialog_title">Název stránky</string>
+    <string name="page_name_save">Uložit</string>
+    <string name="page_name_cancel">Zrušit</string>
+    <string name="settings_pages_blocked">Nelze snížit počet stran: strana %1$d stále obsahuje data</string>
     <string name="settings_step_minus">−</string>
     <string name="settings_step_plus">+</string>
     <!-- REL1 §1: grid-shrink confirmation — the tile count via plurals (cs: one/few/many/other). -->
@@ -102,11 +107,10 @@
     <string name="editor_fade_in">Náběh</string>
     <string name="editor_fade_out">Zeslabení</string>
     <string name="editor_volume">Hlasitost</string>
-    <string name="editor_fade_value">%1$.1f s</string>
+    <string name="editor_fade_value">%1$.1f</string>
     <string name="editor_gain_value">%1$+.1f</string>
     <string name="editor_gain_value_zero">0</string>
     <string name="main_title">Party Pad</string>
-    <string name="tile_stop_button">Zastavit</string>
     <string name="editor_browse">Vybrat</string>
     <string name="editor_pb_from_start">Od začátku</string>
     <string name="editor_pb_from_pointer">Od ukazatele</string>
@@ -153,4 +157,8 @@
     <string name="editor_feedback_link">Navrhněte vylepšení!</string>
     <string name="feedback_subject">PartyPad %1$s — zpětná vazba</string>
     <string name="feedback_body">Verze aplikace: %1$s\nAndroid: %2$s\nZařízení: %3$s\nJazyk: %4$s\n\n</string>
+    <string name="state_paused">pozastaveno</string>
+    <string name="tile_button_pause">Pozastavit</string>
+    <string name="tile_button_resume">Obnovit</string>
+    <string name="tile_duration_desc">Délka: %d s</string>
 </resources>

@@ -65,7 +65,7 @@ class UX11ImportOpenJvmTest {
     private suspend fun seed() {
         database.withTransaction {
             database.tiles().deleteAll()
-            tileRepository.upsertAll(TestFixtures.knownTiles28())
+            tileRepository.upsertAll(TestFixtures.knownStore())
         }
     }
 
