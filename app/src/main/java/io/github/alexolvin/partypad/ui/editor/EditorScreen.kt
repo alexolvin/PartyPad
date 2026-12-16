@@ -879,7 +879,7 @@ private fun DeleteTileRow(onDeleteTile: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp),
+            .padding(vertical = ThemeTokens.editorDeleteRowPadDp),
         contentAlignment = Alignment.Center,
     ) {
         OutlinedButton(

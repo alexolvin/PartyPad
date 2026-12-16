@@ -506,6 +506,8 @@ object ThemeTokens {
     val editorPhotoPreviewHeightDp = 112.dp
     val editorSectionGapDp = 10.dp
     val editorChipPadDp = 12.dp
+    // DEL1: the vertical padding around the delete-tile button under the EQ.
+    val editorDeleteRowPadDp = 16.dp
 
     // --- Settings (DS3 §2.4) --------------------------------------------------
     // Background swatch grid: four per row, the picked one carries a check.
