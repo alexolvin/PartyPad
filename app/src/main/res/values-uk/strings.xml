@@ -152,6 +152,16 @@
     <string name="settings_bg_cd_image_3">Фон 3</string>
     <string name="settings_bg_cd_image_4">Фон 4</string>
     <string name="settings_bg_cd_image_5">Фон 5</string>
+    <!-- BG2 §1/§2: disk pictures and the arbitrary colour -->
+    <string name="settings_bg_section_disk">З диска</string>
+    <string name="settings_bg_add_image">Завантажити з диска</string>
+    <string name="settings_bg_disk_cd">Картинка з диска %1$s</string>
+    <string name="settings_bg_image_error">Не вдалося завантажити картинку</string>
+    <string name="settings_bg_custom_color">Власний колір</string>
+    <string name="settings_bg_picker_title">Власний колір</string>
+    <string name="settings_bg_picker_apply">Застосувати</string>
+    <string name="settings_bg_picker_sv_cd">Насиченість і яскравість</string>
+    <string name="settings_bg_picker_hue_cd">Відтінок</string>
     <string name="settings_data_export">Експорт налаштувань</string>
     <string name="settings_data_import">Імпорт налаштувань</string>
     <string name="editor_feedback_link">Запропонуйте покращення!</string>

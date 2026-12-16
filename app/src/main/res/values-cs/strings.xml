@@ -152,6 +152,16 @@
     <string name="settings_bg_cd_image_3">Pozadí 3</string>
     <string name="settings_bg_cd_image_4">Pozadí 4</string>
     <string name="settings_bg_cd_image_5">Pozadí 5</string>
+    <!-- BG2 §1/§2: disk pictures and the arbitrary colour -->
+    <string name="settings_bg_section_disk">Z disku</string>
+    <string name="settings_bg_add_image">Načíst z disku</string>
+    <string name="settings_bg_disk_cd">Obrázek z disku %1$s</string>
+    <string name="settings_bg_image_error">Obrázek se nepodařilo načíst</string>
+    <string name="settings_bg_custom_color">Vlastní barva</string>
+    <string name="settings_bg_picker_title">Vlastní barva</string>
+    <string name="settings_bg_picker_apply">Použít</string>
+    <string name="settings_bg_picker_sv_cd">Sytost a jas</string>
+    <string name="settings_bg_picker_hue_cd">Odstín</string>
     <string name="settings_data_export">Export nastavení</string>
     <string name="settings_data_import">Import nastavení</string>
     <string name="editor_feedback_link">Navrhněte vylepšení!</string>

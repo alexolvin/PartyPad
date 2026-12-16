@@ -167,6 +167,14 @@ object Tunables {
     const val photoMaxSidePx = 4096
     const val jpegQuality = 90
 
+    /**
+     * CROP1: the crop screen decodes for a transient canvas only (the SSIM
+     * metric blurs before comparing anyway), so its sample cap is half of
+     * [photoMaxSidePx] — the decode heap stays small while the crop screen is
+     * open.
+     */
+    const val cropDecodeMaxSidePx = 2048
+
     /** EXIF rotation angles (WP4 §2.1): the postRotate degrees of the tag table. */
     const val exifRotate90 = 90f
     const val exifRotate180 = 180f
@@ -305,11 +313,12 @@ object Tunables {
      *  v2 carries `color_key` per tile (UX4 §2.1); v3 adds the per-tile
      *  equalizer bands `eq_db_x10` (UX12 §2); v4 adds `grid_pages` to the
      *  settings and carries the full paged store (PGN1 — a v1–v3 document
-     *  imports with the missing tile rows padded empty); v1 imports translate
-     *  the old `gender` field. A higher [ppadMaxFormatVersion] means «created
-     *  by a newer PartyPad». */
-    const val ppadFormatVersion = 4
-    const val ppadMaxFormatVersion = 4
+     *  imports with the missing tile rows padded empty); v5 carries the disk
+     *  background picture under `backgrounds/` (BG2 §1 — a `disk:` key
+     *  imports with its file); v1 imports translate the old `gender` field.
+     *  A higher [ppadMaxFormatVersion] means «created by a newer PartyPad». */
+    const val ppadFormatVersion = 5
+    const val ppadMaxFormatVersion = 5
     /** First [ppadFormatVersion] whose manifest carries the per-tile
      *  equalizer `eq_db_x10` (UX12 §2); an older document has no EQ to
      *  import — the Settings import says so instead of leaving the owner
@@ -322,6 +331,10 @@ object Tunables {
     /** Directory under [android.content.Context.getFilesDir] for imported photos
      *  (the same directory [io.github.alexolvin.partypad.media.PhotoImporter] uses). */
     const val ppadPhotosDir = "photos"
+    /** BG2 §1: directory under [android.content.Context.getFilesDir] for the
+     *  owner's disk background pictures — the same directory [PhotoImporter]
+     *  writes them to and the `.ppad` export/import uses. */
+    const val bgImagesDir = "backgrounds"
 
     // --- Animation (3.6) ----------------------------------------------------
     const val pulsePeriodMs = 1200

@@ -290,12 +290,16 @@ fun CropScreen(
 /** Decodes [file] for the crop Canvas, sampling down so the longest side stays
  *  at or below [maxDim] px (a full-res 12 MP decode is not worth the heap on a
  *  transient screen; the SSIM metric blurs before comparing anyway). */
-private fun decodeSampled(file: File, maxDim: Int = 2048): Bitmap? {
+private fun decodeSampled(file: File, maxDim: Int = Tunables.cropDecodeMaxSidePx): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.absolutePath, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    // The same power-of-two sampling as PhotoImporter.decodeDownscaled (4.4):
+    // `shl 1` doubles the sample while the longer side stays above the cap.
     var sample = 1
-    while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) > maxDim) sample *= 2
+    while (max(bounds.outWidth, bounds.outHeight) / (sample shl 1) > maxDim) {
+        sample = sample shl 1
+    }
     return BitmapFactory.decodeFile(
         file.absolutePath,
         BitmapFactory.Options().apply { inSampleSize = sample },

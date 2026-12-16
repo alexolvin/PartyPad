@@ -1,5 +1,6 @@
 package io.github.alexolvin.partypad.domain
 
+import io.github.alexolvin.partypad.config.StandardConstants
 import io.github.alexolvin.partypad.config.Tunables
 import java.util.UUID
 
@@ -157,7 +158,7 @@ fun Tile.clipSeconds(): Long? {
     val start = startMs ?: 0L
     val end = endMs ?: audioDurationMs ?: return null
     val spanMs = end - start
-    return if (spanMs > 0) spanMs / 1000L else null
+    return if (spanMs > 0) spanMs / StandardConstants.MS_PER_SECOND else null
 }
 
 /**

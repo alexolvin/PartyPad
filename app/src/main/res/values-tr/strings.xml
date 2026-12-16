@@ -146,6 +146,16 @@
     <string name="settings_bg_cd_image_3">Arka plan 3</string>
     <string name="settings_bg_cd_image_4">Arka plan 4</string>
     <string name="settings_bg_cd_image_5">Arka plan 5</string>
+    <!-- BG2 §1/§2: disk pictures and the arbitrary colour -->
+    <string name="settings_bg_section_disk">Diskten</string>
+    <string name="settings_bg_add_image">Diskten yükle</string>
+    <string name="settings_bg_disk_cd">Disk görüntüsü %1$s</string>
+    <string name="settings_bg_image_error">Görüntü yüklenemedi</string>
+    <string name="settings_bg_custom_color">Özel renk</string>
+    <string name="settings_bg_picker_title">Özel renk</string>
+    <string name="settings_bg_picker_apply">Uygula</string>
+    <string name="settings_bg_picker_sv_cd">Doygunluk ve parlaklık</string>
+    <string name="settings_bg_picker_hue_cd">Ton</string>
     <string name="settings_data_export">Ayarları dışa aktar</string>
     <string name="settings_data_import">Ayarları içe aktar</string>
     <string name="editor_feedback_link">Bir iyileştirme önerin!</string>

@@ -59,6 +59,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import io.github.alexolvin.partypad.R
 import io.github.alexolvin.partypad.config.AppBackground
+import io.github.alexolvin.partypad.config.BackgroundChoice
 import io.github.alexolvin.partypad.config.ThemeTokens
 import io.github.alexolvin.partypad.domain.GridPaging
 import io.github.alexolvin.partypad.domain.GridSpec
@@ -80,10 +81,13 @@ import io.github.alexolvin.partypad.ui.theme.LocalPalette
  * [ThemeTokens.gridBottomGapsDp]: max(nav inset, 8 dp, rounded-corner margin),
  * so no corner point of the bottom tiles leaves the screen's corner arc.
  *
- * DS4 §4: [bgKey] is the stored background key (`color:<key>` / `image:<1..5>`);
- * an image background paints the picture edge-to-edge (Coil, downsampled to the
- * target), the title ink comes from the top-strip brightness and a soft 0→35%
- * overlay sits under the title bar row.
+ * DS4 §4: [bgKey] is the stored background key (`color:<key>` / `image:<1..5>`
+ * / `disk:<name>` / `custom:#RRGGBB`); a picture background (bundled or the
+ * owner's disk picture, BG2 §1) paints it edge-to-edge (Coil, downsampled to
+ * the target), the title ink comes from the top-strip brightness and a soft
+ * 0→35% overlay sits under the title bar row; a custom colour (BG2 §2) paints
+ * a flat brush with the DS3 contrast pick as ink. A `disk:` key whose file is
+ * gone falls back to the auto theme pair.
  *
  * P3 gestures (3.2): long-tap on any tile (any state) opens the editor; a short
  * tap on a tile with a usable track plays it, while a short tap on a track-less
@@ -128,13 +132,24 @@ fun GridScreen(
     val palette = LocalPalette.current
     val bg = AppBackground.fromKey(bgKey)
     val imageRes = bg.imageRes()
+    // BG2 §1: the owner's disk picture — null when the background is not one
+    // or its file is gone (the render then falls back to the auto pair).
+    val diskFile = bg.diskFile(photoImporter)
     val (bgTop, bgBottom) = bg.colorPair(palette)
-    // DS4 §4.4: the image ink; the colour background keeps the DS3 pick.
-    val imageInk = rememberImageInk(imageRes)
-    val titleInk = if (bg is AppBackground.Image) {
-        imageInk ?: MaterialTheme.colorScheme.onSurface
-    } else {
-        (bg as AppBackground.Color).choice.foreground(
+    // DS4 §4.4: the picture ink; the colour background keeps the DS3 pick.
+    val pictureInk = rememberBackgroundInk(imageRes, diskFile)
+    val titleInk = when {
+        imageRes != null || diskFile != null ->
+            pictureInk ?: MaterialTheme.colorScheme.onSurface
+        bg is AppBackground.Custom -> {
+            val custom = AppBackground.colorOf(bg)
+            BackgroundChoice.AUTO.foreground(
+                custom,
+                custom,
+                MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        else -> ((bg as? AppBackground.Color)?.choice ?: BackgroundChoice.AUTO).foreground(
             bgTop,
             bgBottom,
             MaterialTheme.colorScheme.onSurface,
@@ -149,11 +164,13 @@ fun GridScreen(
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(bgTop, bgBottom))),
     ) {
-        // DS4 §4.3: the picture fills the screen; Coil downsamples it to the
-        // target size (no full 1440×3120 decode on small screens).
-        if (imageRes != null) {
+        // DS4 §4.3 + BG2 §1: the picture fills the screen (a bundled one or
+        // the owner's disk picture); Coil downsamples it to the target size
+        // (no full 1440×3120 decode on small screens).
+        val pictureModel: Any? = imageRes ?: diskFile
+        if (pictureModel != null) {
             AsyncImage(
-                model = imageRes,
+                model = pictureModel,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -187,7 +204,7 @@ fun GridScreen(
                 onSettingsClick = onSettingsClick,
                 foreground = titleInk,
                 // DS4 §4.4: soft tint under the title row, over the picture.
-                overlayInk = if (bg is AppBackground.Image) imageInk else null,
+                overlayInk = if (imageRes != null || diskFile != null) pictureInk else null,
             )
             // PGN3 (owner 2026-12-14): the dot row hugs the tiles — one
             // gridPageDotsBottomDp below the tiles' bottom edge, and the same

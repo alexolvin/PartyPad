@@ -10,10 +10,13 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
@@ -57,8 +61,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,9 +72,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -96,6 +105,7 @@ import io.github.alexolvin.partypad.backup.PpadErrorKind
 import io.github.alexolvin.partypad.backup.PpadException
 import io.github.alexolvin.partypad.config.AppBackground
 import io.github.alexolvin.partypad.config.BackgroundChoice
+import io.github.alexolvin.partypad.config.StandardConstants
 import io.github.alexolvin.partypad.config.ThemeMode
 import io.github.alexolvin.partypad.config.ThemeTokens
 import io.github.alexolvin.partypad.config.Tunables
@@ -103,12 +113,16 @@ import io.github.alexolvin.partypad.domain.GridPaging
 import io.github.alexolvin.partypad.domain.GridShrinker
 import io.github.alexolvin.partypad.domain.GridSpec
 import io.github.alexolvin.partypad.domain.Tile
+import io.github.alexolvin.partypad.media.PhotoImporter
 import io.github.alexolvin.partypad.media.StorageAccess
 import io.github.alexolvin.partypad.ui.common.feedbackClick
 import io.github.alexolvin.partypad.ui.theme.LocalPalette
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The settings screen — DS4 §3: the sample's visual language (kept locally,
@@ -372,7 +386,7 @@ private fun SettingsMain(
                         title = stringResource(R.string.settings_bg_title),
                         onClick = { onNavigate(SettingsRoute.BACKGROUND) },
                         testTag = "row_background",
-                        content = { BackgroundMini(current) },
+                        content = { BackgroundMini(current, container.photoImporter) },
                     )
                 }
 
@@ -920,14 +934,17 @@ private fun themeName(mode: ThemeMode): String = stringResource(
     },
 )
 
-/** The 24 dp miniature of the picked background on the «Фон экрана» row. */
+/** The 24 dp miniature of the picked background on the «Фон экрана» row: the
+ *  bundled or disk picture (BG2 §1), otherwise the colour brush — the swatch
+ *  pair, the flat custom colour (BG2 §2) or the theme pair for a disk
+ *  background whose file is gone. */
 @Composable
-private fun BackgroundMini(bg: AppBackground) {
+private fun BackgroundMini(bg: AppBackground, importer: PhotoImporter) {
     val palette = LocalPalette.current
-    val res = bg.imageRes()
-    if (res != null) {
+    val model: Any? = bg.imageRes() ?: bg.diskFile(importer)
+    if (model != null) {
         AsyncImage(
-            model = res,
+            model = model,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -940,7 +957,7 @@ private fun BackgroundMini(bg: AppBackground) {
                 ),
         )
     } else {
-        val (top, bottom) = (bg as AppBackground.Color).choice.backgroundPair(palette)
+        val (top, bottom) = bg.colorPair(palette)
         Box(
             modifier = Modifier
                 .size(ThemeTokens.settingsBgMiniDp)
@@ -1124,9 +1141,12 @@ private fun StepButton(text: String, enabled: Boolean, tag: String, onClick: () 
 // ---- Background picker (DS4 §4.2) ------------------------------------------------
 
 /**
- * The background screen: two sections — «Цвет» (the eight DS3 §2.4 swatches)
- * and «Изображение» (the five owner pictures as screen-proportion thumbnails);
- * the picked item carries the accent check / border and applies immediately.
+ * The background screen (DS4 §4.2 + BG2): three sections — «Цвет» (the eight
+ * DS3 §2.4 swatches plus the arbitrary-colour pick of BG2 §2), «Изображение»
+ * (the five owner pictures as screen-proportion thumbnails) and «С диска»
+ * (BG2 §1: the owner's disk pictures as thumbnails plus the «add» action that
+ * opens the SAF picker); the picked item carries the accent check / border and
+ * applies immediately.
  */
 @Composable
 private fun BackgroundPickerScreen(
@@ -1137,6 +1157,37 @@ private fun BackgroundPickerScreen(
     val scope = rememberCoroutineScope()
     val bgKey by settings.bgColor.collectAsState(initial = null)
     val current = AppBackground.fromKey(bgKey)
+    // BG2 §1: the owner's disk pictures — listed here, added through the SAF
+    // picker and selected right after a successful import.
+    var diskNames by remember { mutableStateOf<List<String>>(emptyList()) }
+    var diskImageError by remember { mutableStateOf<String?>(null) }
+    val diskImageErrorText = stringResource(R.string.settings_bg_image_error)
+    LaunchedEffect(Unit) {
+        diskNames = withContext(Dispatchers.IO) { container.photoImporter.listBackgrounds() }
+    }
+    val diskImagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val stem = container.photoImporter.importBackground(uri)
+            if (stem != null) {
+                diskImageError = null
+                diskNames = withContext(Dispatchers.IO) {
+                    container.photoImporter.listBackgrounds()
+                }
+                settings.setBgColor(AppBackground.Disk(stem).key)
+            } else {
+                diskImageError = diskImageErrorText
+            }
+        }
+    }
+    // BG2 §2: the arbitrary-colour picker sheet; seeded with the stored custom
+    // colour, otherwise the palette accent.
+    var colorSheet by remember { mutableStateOf(false) }
+    val customSeed = (current as? AppBackground.Custom)
+        ?.let { AppBackground.colorOf(it) }
+        ?: LocalPalette.current.accent
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(
             modifier = Modifier
@@ -1181,6 +1232,20 @@ private fun BackgroundPickerScreen(
                                     }
                                 }
                             }
+                        // BG2 §2: the ninth cell — the arbitrary colour.
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(
+                                ThemeTokens.editorChipPadDp,
+                            ),
+                        ) {
+                            CustomColorSwatch(
+                                selected = current is AppBackground.Custom,
+                                color = (current as? AppBackground.Custom)
+                                    ?.let { AppBackground.colorOf(it) },
+                                onClick = { colorSheet = true },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(ThemeTokens.settingsGroupGapDp))
@@ -1194,8 +1259,10 @@ private fun BackgroundPickerScreen(
                     ) {
                         for (index in 1..AppBackground.imageCount) {
                             BackgroundThumb(
-                                index = index,
+                                model = AppBackground.drawableRes(index),
+                                cdText = stringResource(bgImageCdRes(index)),
                                 selected = current == AppBackground.Image(index),
+                                tag = "sw_bg_image_$index",
                                 onClick = {
                                     scope.launch {
                                         settings.setBgColor(AppBackground.Image(index).key)
@@ -1206,29 +1273,113 @@ private fun BackgroundPickerScreen(
                         }
                     }
                 }
+                // BG2 §1: the owner's disk pictures — the stored files as
+                // thumbnails (rows of five, like the bundled pictures) plus
+                // the «add» action under them.
+                Spacer(Modifier.height(ThemeTokens.settingsGroupGapDp))
+                GroupLabel(stringResource(R.string.settings_bg_section_disk))
+                SettingsCard {
+                    Column(
+                        modifier = Modifier.padding(ThemeTokens.settingsRowPadHdP),
+                        verticalArrangement = Arrangement.spacedBy(
+                            ThemeTokens.editorChipPadDp,
+                        ),
+                    ) {
+                        diskNames.chunked(ThemeTokens.settingsBgThumbCount).forEach { row ->
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(
+                                    ThemeTokens.editorNudgePairGapDp,
+                                ),
+                            ) {
+                                row.forEach { name ->
+                                    val file = container.photoImporter.backgroundFile(name)
+                                        ?: return@forEach
+                                    BackgroundThumb(
+                                        model = file,
+                                        cdText = stringResource(R.string.settings_bg_disk_cd, name),
+                                        selected = current == AppBackground.Disk(name),
+                                        tag = "sw_bg_disk_$name",
+                                        onClick = {
+                                            scope.launch {
+                                                settings.setBgColor(AppBackground.Disk(name).key)
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .testTag("bg_add_image")
+                                .clickable { diskImagePicker.launch(arrayOf("image/*")) }
+                                .padding(vertical = ThemeTokens.editorChipPadDp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(ThemeTokens.settingsBgAddIconDp),
+                            )
+                            Spacer(Modifier.width(ThemeTokens.settingsRowIconGapDp))
+                            Text(
+                                text = stringResource(R.string.settings_bg_add_image),
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                        val diskError = diskImageError
+                        if (diskError != null) {
+                            Text(
+                                text = diskError,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.testTag("bg_image_error"),
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(ThemeTokens.settingsGroupGapDp))
             }
         }
     }
+    if (colorSheet) {
+        ColorPickerSheet(
+            seed = customSeed,
+            onApply = { color ->
+                scope.launch {
+                    settings.setBgColor(
+                        AppBackground.Custom(
+                            (composeToArgb(color) and StandardConstants.RGB_MASK).toLong(),
+                        ).key,
+                    )
+                }
+                colorSheet = false
+            },
+            onDismiss = { colorSheet = false },
+        )
+    }
 }
 
 /**
- * One image-background thumbnail: the picture at screen proportion, 8 dp
- * corners; the picked one gets the accent border and the check circle
- * (DS4 §4.2).
+ * One background thumbnail (DS4 §4.2 + BG2 §1): the picture — a bundled
+ * drawable or the owner's disk file — at screen proportion, 8 dp corners; the
+ * picked one gets the accent border and the check circle.
  */
 @Composable
 private fun BackgroundThumb(
-    index: Int,
+    model: Any,
+    cdText: String,
     selected: Boolean,
+    tag: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
-    val cdText = stringResource(bgImageCdRes(index))
     Box(
         modifier = modifier
-            .testTag("sw_bg_image_$index")
+            .testTag(tag)
             .aspectRatio(ThemeTokens.settingsBgThumbAspect)
             .clip(RoundedCornerShape(ThemeTokens.settingsBgThumbCornerDp))
             .border(
@@ -1247,7 +1398,7 @@ private fun BackgroundThumb(
         contentAlignment = Alignment.Center,
     ) {
         AsyncImage(
-            model = AppBackground.drawableRes(index),
+            model = model,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
@@ -1355,6 +1506,240 @@ private fun cdRes(choice: BackgroundChoice): Int = when (choice) {
     BackgroundChoice.NAVY -> R.string.settings_bg_cd_navy
     BackgroundChoice.PLUM -> R.string.settings_bg_cd_plum
     BackgroundChoice.BLACK -> R.string.settings_bg_cd_black
+}
+
+/** BG2 §2: an ARGB int (android.graphics.Color) → the Compose colour. */
+private fun argbToCompose(argb: Int): Color = Color(
+    red = android.graphics.Color.red(argb) / StandardConstants.BYTE_SPAN_F,
+    green = android.graphics.Color.green(argb) / StandardConstants.BYTE_SPAN_F,
+    blue = android.graphics.Color.blue(argb) / StandardConstants.BYTE_SPAN_F,
+)
+
+/** BG2 §2: the Compose colour → the opaque ARGB int of android.graphics.Color
+ *  (Color.rgb clamps every channel to 0..255). */
+private fun composeToArgb(color: Color): Int = android.graphics.Color.rgb(
+    (color.red * StandardConstants.BYTE_SPAN_F).roundToInt(),
+    (color.green * StandardConstants.BYTE_SPAN_F).roundToInt(),
+    (color.blue * StandardConstants.BYTE_SPAN_F).roundToInt(),
+)
+
+/**
+ * BG2 §2: the ninth colour cell — the arbitrary colour from the picker. Until
+ * one is picked the circle shows the hue gradient; the picked one carries the
+ * accent border and the contrast-checked mark, like [BackgroundSwatch].
+ */
+@Composable
+private fun CustomColorSwatch(
+    selected: Boolean,
+    color: Color?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalPalette.current
+    val cdText = stringResource(R.string.settings_bg_custom_color)
+    val fill = color?.let { Brush.verticalGradient(listOf(it, it)) }
+        ?: Brush.linearGradient(ThemeTokens.settingsBgHueGradient)
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .testTag("sw_bg_custom")
+                .size(ThemeTokens.settingsBgSwatchDp)
+                .clip(CircleShape)
+                .background(fill)
+                .border(
+                    width = if (selected) {
+                        ThemeTokens.settingsBgSelectedBorderDp
+                    } else {
+                        ThemeTokens.settingsBgSwatchBorderDp
+                    },
+                    color = if (selected) {
+                        palette.accent
+                    } else {
+                        palette.onSurface.copy(alpha = ThemeTokens.settingsBgBorderAlpha)
+                    },
+                    shape = CircleShape,
+                )
+                .clickable(onClick = onClick)
+                .semantics {
+                    contentDescription = cdText
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected && color != null) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = BackgroundChoice.AUTO.foreground(color, color, Color.Black),
+                    modifier = Modifier.size(ThemeTokens.settingsBgCheckDp),
+                )
+            }
+        }
+        Spacer(Modifier.height(ThemeTokens.settingsBgSwatchLabelGapDp))
+        Text(
+            text = cdText,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * BG2 §2: the arbitrary-colour picker sheet — a saturation/value square over
+ * the chosen hue and a hue slider, both tap/drag surfaces; the preview circle
+ * shows the colour under the finger. «Применить» hands the pick to the caller
+ * (which stores `custom:#RRGGBB`), «Отмена» discards it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ColorPickerSheet(
+    seed: Color,
+    onApply: (Color) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = LocalPalette.current
+    val seedHsv = remember(seed) {
+        FloatArray(StandardConstants.HSV_INDEX_V + 1).also {
+            android.graphics.Color.colorToHSV(composeToArgb(seed), it)
+        }
+    }
+    var hue by remember(seed) {
+        mutableFloatStateOf(seedHsv[StandardConstants.HSV_INDEX_H])
+    }
+    var sat by remember(seed) {
+        mutableFloatStateOf(seedHsv[StandardConstants.HSV_INDEX_S])
+    }
+    var bri by remember(seed) {
+        mutableFloatStateOf(seedHsv[StandardConstants.HSV_INDEX_V])
+    }
+    val picked = argbToCompose(android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, bri)))
+    val svCd = stringResource(R.string.settings_bg_picker_sv_cd)
+    val hueCd = stringResource(R.string.settings_bg_picker_hue_cd)
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier.padding(
+                start = ThemeTokens.screenPaddingDp,
+                end = ThemeTokens.screenPaddingDp,
+                bottom = ThemeTokens.screenPaddingDp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(ThemeTokens.editorChipPadDp),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_bg_picker_title),
+                color = palette.onSurface,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = ThemeTokens.editorChipPadDp),
+            )
+            // The saturation/value square over the hue — tap or drag sets both.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(ThemeTokens.settingsBgPickerSquareHeightDp)
+                    .clip(RoundedCornerShape(ThemeTokens.settingsBgThumbCornerDp))
+                    .background(
+                        argbToCompose(android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, 1f))),
+                    )
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false).consume()
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.pressed } ?: break
+                                if (size.width > 0f && size.height > 0f) {
+                                    sat = (change.position.x / size.width).coerceIn(0f, 1f)
+                                    bri = (1f - change.position.y / size.height).coerceIn(0f, 1f)
+                                }
+                                change.consume()
+                            }
+                        }
+                    }
+                    .semantics {
+                        contentDescription = svCd
+                    },
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawRect(Brush.horizontalGradient(listOf(Color.White, Color.Transparent)))
+                    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+                    val markerR = with(density) {
+                        ThemeTokens.settingsBgPickerMarkerDp.toPx()
+                    } * StandardConstants.HALF_F
+                    val markerCenter = Offset(sat * size.width, (1f - bri) * size.height)
+                    drawCircle(color = Color.White, radius = markerR, center = markerCenter)
+                    drawCircle(
+                        color = Color.Black,
+                        radius = markerR,
+                        center = markerCenter,
+                        style = Stroke(
+                            width = with(density) {
+                                ThemeTokens.settingsBgSelectedBorderDp.toPx()
+                            },
+                        ),
+                    )
+                }
+            }
+            // The hue slider — drag or tap sets the hue.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(ThemeTokens.settingsBgPickerHueHeightDp)
+                    .clip(RoundedCornerShape(ThemeTokens.settingsBgThumbCornerDp))
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false).consume()
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.pressed } ?: break
+                                if (size.width > 0f) {
+                                    hue = (change.position.x / size.width).coerceIn(0f, 1f) *
+                                        StandardConstants.HUE_FULL_TURN_DEGREES
+                                }
+                                change.consume()
+                            }
+                        }
+                    }
+                    .semantics {
+                        contentDescription = hueCd
+                    },
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawRect(Brush.linearGradient(ThemeTokens.settingsBgHueGradient))
+                }
+            }
+            // The preview circle + the two actions.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .testTag("color_picker_preview")
+                        .size(ThemeTokens.settingsBgSwatchDp)
+                        .clip(CircleShape)
+                        .background(picked)
+                        .border(
+                            width = ThemeTokens.settingsBgSwatchBorderDp,
+                            color = palette.outlineVariant,
+                            shape = CircleShape,
+                        ),
+                )
+                Spacer(Modifier.weight(1f))
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("color_picker_cancel"),
+                ) {
+                    Text(stringResource(R.string.settings_backup_confirm_cancel))
+                }
+                TextButton(
+                    onClick = { onApply(picked) },
+                    modifier = Modifier.testTag("color_picker_apply"),
+                ) {
+                    Text(stringResource(R.string.settings_bg_picker_apply))
+                }
+            }
+        }
+    }
 }
 
 // ---- Backup .ppad helpers (UX3 §2) ------------------------------------------------

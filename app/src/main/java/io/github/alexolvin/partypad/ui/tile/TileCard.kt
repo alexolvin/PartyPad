@@ -354,12 +354,19 @@ private fun PlayPauseButton(
                 // centroid of a right-pointing triangle sits a third of the
                 // way in, so the shape nudges right of the geometric centre.
                 val s = size.width * ThemeTokens.playGlyphFraction
-                val cx = size.width / Tunables.halfDivisor.toFloat() + s * 0.08f
+                val cx = size.width / Tunables.halfDivisor.toFloat() +
+                    s * ThemeTokens.playGlyphCenterNudgeFraction
                 val cy = size.height / Tunables.halfDivisor.toFloat()
                 val triangle = Path().apply {
-                    moveTo(cx - s * 0.45f, cy - s * 0.55f)
-                    lineTo(cx + s * 0.55f, cy)
-                    lineTo(cx - s * 0.45f, cy + s * 0.55f)
+                    moveTo(
+                        cx - s * ThemeTokens.playGlyphBaseFraction,
+                        cy - s * ThemeTokens.playGlyphTipFraction,
+                    )
+                    lineTo(cx + s * ThemeTokens.playGlyphTipFraction, cy)
+                    lineTo(
+                        cx - s * ThemeTokens.playGlyphBaseFraction,
+                        cy + s * ThemeTokens.playGlyphTipFraction,
+                    )
                     close()
                 }
                 drawPath(triangle, ink)

@@ -5,6 +5,51 @@ All notable changes to this project are documented in this file.
 Versions follow the project scheme `<year>.<major>.<minor>.<patch>` (Tesla-style),
 not strict SemVer. The scheme is described in the project's contribution docs.
 
+## [2026.1.6] - 2026-12-16
+
+Feature release after 2026.1.5: background pictures loaded from the
+device's disk through the system document picker (SAF), and an arbitrary
+background colour chosen with an HSV picker. BG2 confirmed by the owner
+on the phone.
+
+### Added
+
+- Background pictures from disk (`BG2` §1): a new «С диска» section in the
+  background picker — a «+» cell opens the system document picker
+  (`ACTION_OPEN_DOCUMENT`). The picture goes through the same pipeline as
+  a tile photo (EXIF-orientation normalisation, power-of-two downscaling
+  to the photo cap, atomic JPEG write into `files/backgrounds/`); its
+  stored name comes from the document's DISPLAY_NAME — sanitised,
+  length-bounded, and de-duplicated with `-2`, `-3`, … suffixes. The
+  picked picture shows as a thumbnail in the picker section and renders
+  edge-to-edge on the home screen, with the title/menu ink derived from
+  the top-strip luminance (the DS4 §4.4 rule); a missing file (transfer,
+  manual deletion) falls back to the auto theme pair.
+- Arbitrary colour (`BG2` §2): a ninth cell in the «Цвет» section —
+  «Свой цвет» — shows a gradient of all hues until a colour is picked,
+  then opens the HSV picker: a saturation/value square and a hue band
+  drawn with Canvas gradients, drag gestures with 16 dp markers, a
+  preview circle and «Применить»/«Отмена». The colour is stored as
+  `custom:#RRGGBB` and rendered as a flat layer with the DS3 contrast
+  ink choice.
+- `.ppad` format v5 (`format_version` 4→5): the active disk background
+  picture travels inside the archive under `backgrounds/` (the entry-name
+  whitelist grew that prefix, keeping the zip-slip guard); a document
+  without the picture imports with the auto-colour fallback.
+- `AppBackground` `Disk`/`Custom` variants with key parsing (`fromKey` —
+  an illegal `disk:` name or a malformed `custom:` key yields
+  `color:auto`, as unknown keys always did), name validation and
+  normalisation; `AppBackgroundKeyTest` — 6 JVM tests (round-trips,
+  broken keys, DS4-form regression, normalisation).
+- Strings: 9 new resources × 11 locales (parity 147 keys).
+
+### Changed
+
+- Gate G1: every numeric literal in the BG2 code (and the 10
+  pre-existing ones in the touched files) moved into config/
+  (`StandardConstants`, `ThemeTokens`, `Tunables`); the consumers
+  (`Tile`, `TileCard`, `CropScreen`) updated.
+
 ## [2026.1.5] - 2026-12-14
 
 Feature release after 2026.1.4: pad pages with swipe paging and page names,

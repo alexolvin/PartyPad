@@ -149,6 +149,16 @@
     <string name="settings_bg_cd_image_3">Arrière-plan 3</string>
     <string name="settings_bg_cd_image_4">Arrière-plan 4</string>
     <string name="settings_bg_cd_image_5">Arrière-plan 5</string>
+    <!-- BG2 §1/§2: disk pictures and the arbitrary colour -->
+    <string name="settings_bg_section_disk">Depuis le disque</string>
+    <string name="settings_bg_add_image">Charger depuis le disque</string>
+    <string name="settings_bg_disk_cd">Image du disque %1$s</string>
+    <string name="settings_bg_image_error">Échec du chargement de l\'image</string>
+    <string name="settings_bg_custom_color">Couleur personnalisée</string>
+    <string name="settings_bg_picker_title">Couleur personnalisée</string>
+    <string name="settings_bg_picker_apply">Appliquer</string>
+    <string name="settings_bg_picker_sv_cd">Saturation et luminosité</string>
+    <string name="settings_bg_picker_hue_cd">Teinte</string>
     <string name="settings_data_export">Exporter les paramètres</string>
     <string name="settings_data_import">Importer les paramètres</string>
     <string name="editor_feedback_link">Proposez une amélioration !</string>

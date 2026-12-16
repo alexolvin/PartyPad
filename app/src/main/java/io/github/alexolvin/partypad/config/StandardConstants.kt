@@ -33,6 +33,9 @@ object StandardConstants {
     /** Full-scale amplitude of PCM 16-bit (sample-peak dBFS reference). */
     const val PCM16_FULL_SCALE = 32768.0
 
+    /** Milliseconds per second — the ms→s divisor of whole-second displays. */
+    const val MS_PER_SECOND = 1000L
+
     // ---- RBJ Audio EQ Cookbook (W3C) constants ------------------------------------
     // Source: https://www.w3.org/TR/audio-eq-cookbook/ (Bristow-Johnson).
     // These are formula-internal definitions, not app tunables.
@@ -66,4 +69,21 @@ object StandardConstants {
 
     /** Coefficient block layout — offset of a2 (fifth coefficient). */
     const val COEFF_A2 = 4
+
+    // ---- android.graphics.Color int layout (BG2 §2) -------------------------------
+
+    /** The RGB part of the 0xAARRGGBB int layout (the alpha mask removed). */
+    const val RGB_MASK = 0xFFFFFF
+
+    /** The 8-bit channel span as Float (255f) — the 0..1 normalisation divisor
+     *  of the android.graphics.Color int layout. */
+    const val BYTE_SPAN_F = 255f
+
+    /** Layout of the android.graphics.Color.colorToHSV output array (H, S, V). */
+    const val HSV_INDEX_H = 0
+    const val HSV_INDEX_S = 1
+    const val HSV_INDEX_V = 2
+
+    /** A full hue turn in degrees — the HSV colour model spans 0..360. */
+    const val HUE_FULL_TURN_DEGREES = 360f
 }

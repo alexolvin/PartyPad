@@ -17,7 +17,9 @@ import org.json.JSONObject
  * document imports with zero bands). Since `format_version` 4 the settings
  * carry `grid_pages` (PGN1 — the paged grid; a v1–v3 document imports with
  * the store default page count and its tile rows padded empty up to the full
- * store). A v1 document's `gender` is translated
+ * store). Since `format_version` 5 a `disk:` background key carries its
+ * picture under `backgrounds/` (BG2 §1 — a document without the file imports
+ * with the auto fallback). A v1 document's `gender` is translated
  * on import by the same map as the Room migration (MALE→blue, FEMALE→pink,
  * NONE→grey). The settings object holds every DataStore key except
  * `app_locale`.

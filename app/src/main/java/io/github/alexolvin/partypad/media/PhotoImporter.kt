@@ -7,8 +7,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
+import android.provider.OpenableColumns
 import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
+import io.github.alexolvin.partypad.config.AppBackground
 import io.github.alexolvin.partypad.config.Tunables
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,13 +31,19 @@ import java.util.UUID
  * handling is not contractual, so the code detects from the decoded orientation
  * whether the rotation was already applied and rotates only when it was not. The
  * result is written atomically (temp + rename) to `files/photos/{tileId}-{uuid}.jpg`
- * on [Dispatchers.IO].
+ * on [Dispatchers.IO]. BG2 §1 reuses the same pipeline for the owner's disk
+ * background pictures: [importBackground] writes `files/backgrounds/<stem>.jpg`.
  */
 class PhotoImporter(private val context: Context) {
 
     /** The `photos` directory under the app's internal files dir (3.7). */
     private val photosDir: File
         get() = File(context.filesDir, "photos").apply { if (!exists()) mkdirs() }
+
+    /** BG2 §1: the `backgrounds` directory under the app's internal files dir
+     *  — the owner's disk background pictures. */
+    private val backgroundsDir: File
+        get() = File(context.filesDir, Tunables.bgImagesDir).apply { if (!exists()) mkdirs() }
 
     /**
      * Import [source] into internal storage. Returns the path relative to
@@ -58,7 +66,8 @@ class PhotoImporter(private val context: Context) {
                     ImageDecoder.createSource(context.contentResolver, source),
                     exifTag, encW, encH,
                 )
-                val rel = writeJpeg(bitmap, tileId)
+                val rel = writeJpeg(bitmap, photosDir, "$tileId-${UUID.randomUUID()}.jpg")
+                    ?.let { "photos/$it" }
                 if (rel != null) {
                     cameraTempUri?.let { context.contentResolver.delete(it, null, null) }
                     android.util.Log.i("PhotoImporter", "imported $rel for tile=$tileId")
@@ -89,8 +98,9 @@ class PhotoImporter(private val context: Context) {
                     decodeDownscaled(
                         ImageDecoder.createSource(ByteBuffer.wrap(bytes)), exifTag, encW, encH,
                     ),
-                    tileId,
-                )
+                    photosDir,
+                    "$tileId-${UUID.randomUUID()}.jpg",
+                )?.let { "photos/$it" }
             } catch (e: Exception) {
                 null
             }
@@ -103,6 +113,82 @@ class PhotoImporter(private val context: Context) {
     /** Delete a stored photo file (3.7: old file removed after a new one is written). */
     fun deletePhoto(relativePath: String?) {
         relativePath?.let { File(context.filesDir, it).delete() }
+    }
+
+    // --- BG2 §1: the owner's disk background pictures -------------------------
+
+    /**
+     * Imports a picture the owner picked from disk (an ACTION_OPEN_DOCUMENT
+     * target) through the same decode pipeline as a tile photo and writes it
+     * atomically to `files/backgrounds/<stem>.jpg`. The stem comes from the
+     * document's DISPLAY_NAME, sanitised to a legal [AppBackground] disk name
+     * and de-duplicated against the files already there. Returns the stem, or
+     * null when the source cannot be decoded.
+     */
+    suspend fun importBackground(source: Uri): String? =
+        withContext(Dispatchers.IO) {
+            try {
+                val exifTag = context.contentResolver.openInputStream(source)?.use {
+                    ExifInterface(it).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL,
+                    )
+                } ?: ExifInterface.ORIENTATION_NORMAL
+                val (encW, encH) = encodedBounds(
+                    context.contentResolver.openInputStream(source),
+                )
+                val bitmap = decodeDownscaled(
+                    ImageDecoder.createSource(context.contentResolver, source),
+                    exifTag, encW, encH,
+                )
+                val stem = uniqueBackgroundStem(displayNameOf(source))
+                writeJpeg(bitmap, backgroundsDir, "$stem.jpg")?.let { stem }
+            } catch (e: Exception) {
+                android.util.Log.e("PhotoImporter", "background import failed", e)
+                null
+            }
+        }
+
+    /** BG2 §1: the stored background picture, or null when it is absent. */
+    fun backgroundFile(name: String): File? =
+        File(backgroundsDir, "$name.jpg").takeIf { it.isFile }
+
+    /** BG2 §1: the stored background stems ascending — the picker's
+     *  «С диска» section lists them. */
+    fun listBackgrounds(): List<String> =
+        backgroundsDir.listFiles { f -> f.isFile && f.name.endsWith(".jpg") }
+            ?.map { it.name.removeSuffix(".jpg") }
+            ?.sorted()
+            ?: emptyList()
+
+    /** The document's DISPLAY_NAME, or null when the provider reports none. */
+    private fun displayNameOf(uri: Uri): String? = runCatching {
+        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else null
+        }
+    }.getOrNull()
+
+    /** The display name → a legal [AppBackground] disk stem: the extension
+     *  dropped, letters/digits/dash/underscore kept (any script — the owner's
+     *  file names are Russian), everything else replaced by `_`, bounded by
+     *  [AppBackground.MAX_DISK_NAME_LENGTH], non-empty; `-2`, `-3`, … suffixes
+     *  keep a second picture of the same name apart. */
+    private fun uniqueBackgroundStem(displayName: String?): String {
+        val base = displayName
+            ?.substringBeforeLast('.')
+            ?.trim()
+            ?.map { if (it.isLetterOrDigit() || it == '-' || it == '_') it else '_' }
+            ?.joinToString("")
+            ?.take(AppBackground.MAX_DISK_NAME_LENGTH)
+            ?.ifEmpty { "image" }
+            ?: "image"
+        var stem = base
+        var suffix = 1
+        while (File(backgroundsDir, "$stem.jpg").exists()) {
+            suffix++
+            stem = "$base-$suffix"
+        }
+        return stem
     }
 
     private fun decodeDownscaled(
@@ -191,9 +277,11 @@ class PhotoImporter(private val context: Context) {
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, m, true)
     }
 
-    private fun writeJpeg(bitmap: Bitmap, tileId: String): String? {
-        val file = File(photosDir, "$tileId-${UUID.randomUUID()}.jpg")
-        val tmp = File(photosDir, file.name + ".tmp")
+    /** The atomic JPEG write (temp + rename) shared by the tile photos and the
+     *  BG2 background pictures; returns the written file name. */
+    private fun writeJpeg(bitmap: Bitmap, dir: File, fileName: String): String? {
+        val file = File(dir, fileName)
+        val tmp = File(dir, fileName + ".tmp")
         FileOutputStream(tmp).use { out ->
             flattenToOpaque(bitmap).compress(Bitmap.CompressFormat.JPEG, Tunables.jpegQuality, out)
         }
@@ -202,7 +290,7 @@ class PhotoImporter(private val context: Context) {
             tmp.copyTo(file, overwrite = true)
             tmp.delete()
         }
-        return "photos/${file.name}"
+        return file.name
     }
 
     /**

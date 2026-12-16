@@ -14,8 +14,9 @@ import java.util.zip.ZipOutputStream
  * Pure `java.util.zip` + `java.io` — no Android types, so the rules are
  * identical on device and in instrumented tests.
  *
- * Layout: `manifest.json` DEFLATED; the media under `photos/` and `tracks/`
- * is STORED (the media is already compressed — re-deflating only burns CPU).
+ * Layout: `manifest.json` DEFLATED; the media under `photos/`, `tracks/` and
+ * `backgrounds/` (BG2 §1 — the active disk background picture) is STORED (the
+ * media is already compressed — re-deflating only burns CPU).
  * (Kotlin block comments nest: a slash-asterisk pair written inside this
  * KDoc would open a comment that never closes.)
  */
@@ -27,6 +28,9 @@ object PpadArchive {
     /** The archive-relative media directories of the manifest contract (§2.2). */
     const val PHOTOS_PREFIX = "photos/"
     const val TRACKS_PREFIX = "tracks/"
+
+    /** BG2 §1: the archive-relative directory of the disk background picture. */
+    const val BACKGROUNDS_PREFIX = "backgrounds/"
 
     /** One media entry to write: zip name, the measured (size, crc-32) and a
      *  fresh stream factory — [build] reads it once for the STORED payload. */
@@ -125,8 +129,8 @@ object PpadArchive {
     /**
      * Validates [zipFile] against UX3 §2.3 and extracts it into [extractDir]:
      *
-     * 1. every entry name is `manifest.json`, `photos/…` or `tracks/…` —
-     *    no `..` segment, no absolute path (zip-slip);
+     * 1. every entry name is `manifest.json`, `photos/…`, `tracks/…` or
+     *    `backgrounds/…` — no `..` segment, no absolute path (zip-slip);
      * 2. the summed UNCOMPRESSED size stays inside the cap (and is re-checked
      *    while extracting, so a lying central directory cannot slip through);
      * 3. `manifest.json` parses, `format == "partypad"`,
@@ -225,12 +229,17 @@ object PpadArchive {
     }
 
     /**
-     * The entry-name whitelist of §2.3: `manifest.json`, `photos/…`, `tracks/…`;
-     * rejects `..` segments, absolute paths and backslashes (zip-slip).
+     * The entry-name whitelist of §2.3: `manifest.json`, `photos/…`,
+     * `tracks/…`, `backgrounds/…` (BG2 §1); rejects `..` segments, absolute
+     * paths and backslashes (zip-slip).
      */
     fun isLegalEntryName(name: String): Boolean {
         if (name == MANIFEST_NAME) return true
-        if (!name.startsWith(PHOTOS_PREFIX) && !name.startsWith(TRACKS_PREFIX)) return false
+        if (!name.startsWith(PHOTOS_PREFIX) && !name.startsWith(TRACKS_PREFIX) &&
+            !name.startsWith(BACKGROUNDS_PREFIX)
+        ) {
+            return false
+        }
         if (name.startsWith("/") || name.contains('\\')) return false
         return name.split('/').none { it == ".." || it.isEmpty() }
     }

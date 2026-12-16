@@ -325,6 +325,16 @@ object ThemeTokens {
     val pauseBarCornerRadiusDp = 2.dp
     /** Play-glyph triangle size as a fraction of the button (PLAY1 §1). */
     val playGlyphFraction = 0.42f
+    /** PLAY1 §1: the optical-centre nudge of the play triangle, as a fraction
+     *  of its size — a right-pointing triangle's centroid sits a third of the
+     *  way in, so the shape nudges right of the geometric centre. */
+    val playGlyphCenterNudgeFraction = 0.08f
+    /** PLAY1 §1: the play-triangle base offset from the centre line, as a
+     *  fraction of the triangle size. */
+    val playGlyphBaseFraction = 0.45f
+    /** PLAY1 §1: the play-triangle tip offset past the centre line, as a
+     *  fraction of the triangle size. */
+    val playGlyphTipFraction = 0.55f
     /** Duration badge text size, tile top-right corner (PLAY1 §2: ~11 sp). */
     val tileDurationSp = 11.sp
 
@@ -538,6 +548,21 @@ object ThemeTokens {
     val settingsBgSelectedBorderDp = 2.dp
     val settingsBgThumbCheckCircleDp = 20.dp
     val settingsBgThumbCheckIconDp = 14.dp
+    /** BG2 §2: the colour picker sheet — the saturation/value square and the
+     *  hue slider heights, and the drag marker diameter. */
+    val settingsBgPickerSquareHeightDp = 200.dp
+    val settingsBgPickerHueHeightDp = 28.dp
+    val settingsBgPickerMarkerDp = 16.dp
+    /** BG2 §1: the «add picture» tile of the disk section carries a plus icon
+     *  of this size. */
+    val settingsBgAddIconDp = 28.dp
+    /** BG2 §2: the hue gradient of the un-picked custom swatch — the rainbow
+     *  hint that the cell opens an arbitrary-colour picker. One full hue turn
+     *  (red→yellow→green→cyan→blue→magenta→red) so the gradient closes. */
+    val settingsBgHueGradient = listOf(
+        Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00), Color(0xFF00FFFF),
+        Color(0xFF0000FF), Color(0xFFFF00FF), Color(0xFFFF0000),
+    )
     /** DS4 §3: the info card sits a screen padding below the top-bar line. */
     val settingsInfoTopGapDp = 16.dp
     /** DS4 §3: the app-icon circle is the accent at this alpha. */

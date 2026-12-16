@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
 import io.github.alexolvin.partypad.BuildConfig
+import io.github.alexolvin.partypad.config.AppBackground
 import io.github.alexolvin.partypad.config.Tunables
 import io.github.alexolvin.partypad.data.SettingsDataStore
 import io.github.alexolvin.partypad.data.TileRepository
@@ -32,6 +33,8 @@ import java.util.zip.ZipInputStream
  * Export reads every tile (the store always holds [Tunables.totalTiles] rows)
  * and writes one ZIP document; a track whose source cannot be opened is
  * exported WITHOUT its file (§2.2) and counted in [ExportOutcome.missingTracks].
+ * The active disk background picture (BG2 §1) travels under `backgrounds/`
+ * with its `disk:` key.
  *
  * Import validates BEFORE any state change (§2.3), then moves the files and
  * replaces the tiles in a single Room transaction; any failure rolls the files
@@ -88,6 +91,9 @@ class PpadBackup(
             val tiles = tileRepository.loadAll()
             val snapshot = settings.snapshot()
             val media = mutableListOf<PpadArchive.MediaEntry>()
+            // BG2 §1: the active disk background picture travels with the
+            // archive; a colour/image background adds nothing.
+            exportBackground(snapshot.bgColor, media)
             val manifestTiles = mutableListOf<PpadTileEntry>()
             var missingTracks = 0
             tiles.forEachIndexed { index, tile ->
@@ -146,6 +152,28 @@ class PpadBackup(
         val zipName = PpadArchive.PHOTOS_PREFIX + n + ".jpg"
         media += PpadArchive.MediaEntry(zipName, measured.first, measured.second) { file.inputStream() }
         return zipName
+    }
+
+    /**
+     * BG2 §1: the active disk background as `backgrounds/<name>.jpg`, or
+     * nothing when the background is not a disk picture or its file is gone —
+     * the key then travels alone and the import falls back to the auto pair.
+     */
+    private fun exportBackground(
+        bgColor: String?,
+        media: MutableList<PpadArchive.MediaEntry>,
+    ) {
+        val name = AppBackground.diskNameOf(bgColor) ?: return
+        val file = File(context.filesDir, Tunables.bgImagesDir)
+            .resolve("$name.jpg")
+            .takeIf { it.isFile }
+            ?: return
+        val measured = runCatching { PpadArchive.measure(file.inputStream()) }.getOrNull()
+            ?: return
+        val zipName = PpadArchive.BACKGROUNDS_PREFIX + file.name
+        media += PpadArchive.MediaEntry(zipName, measured.first, measured.second) {
+            file.inputStream()
+        }
     }
 
     /**
@@ -443,6 +471,10 @@ class PpadBackup(
         val oldTiles = tileRepository.loadAll()
         val tracksDir = File(context.filesDir, Tunables.ppadTracksDir).apply { mkdirs() }
         val photosDir = File(context.filesDir, Tunables.ppadPhotosDir).apply { mkdirs() }
+        // BG2 §1: the disk background directory — the imported picture lands
+        // here under its own name, like the tile media.
+        val bgDir = File(context.filesDir, Tunables.bgImagesDir).apply { mkdirs() }
+        val bgName = AppBackground.diskNameOf(manifest.bgColor)
         val moved = mutableListOf<File>()
         val stashed = mutableListOf<Pair<File, File>>()
         var rowsReplaced = false
@@ -454,6 +486,10 @@ class PpadBackup(
                 entry.photo?.let { photo ->
                     moved += copyInto(File(extractDir, photo), photosDir, moved, stashed)
                 }
+            }
+            bgName?.let { name ->
+                val src = File(extractDir, PpadArchive.BACKGROUNDS_PREFIX + "$name.jpg")
+                if (src.isFile) moved += copyInto(src, bgDir, moved, stashed)
             }
             tileRepository.replaceWith(newTiles)
             rowsReplaced = true
@@ -486,6 +522,9 @@ class PpadBackup(
         }
         pruneUnreferenced(tracksDir, manifest.tiles.mapNotNull { it.track?.file?.let(::File)?.name })
         pruneUnreferenced(photosDir, manifest.tiles.mapNotNull { it.photo?.let(::File)?.name })
+        // BG2 §1: only the imported picture survives — the device's other disk
+        // backgrounds are not referenced by the document.
+        pruneUnreferenced(bgDir, listOfNotNull(bgName?.let { "$it.jpg" }))
     }
 
     /** Copies [source] into [dir] under its own name; an existing target is

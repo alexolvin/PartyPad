@@ -149,6 +149,16 @@
     <string name="settings_bg_cd_image_3">Plano de fundo 3</string>
     <string name="settings_bg_cd_image_4">Plano de fundo 4</string>
     <string name="settings_bg_cd_image_5">Plano de fundo 5</string>
+    <!-- BG2 §1/§2: disk pictures and the arbitrary colour -->
+    <string name="settings_bg_section_disk">Do disco</string>
+    <string name="settings_bg_add_image">Carregar do disco</string>
+    <string name="settings_bg_disk_cd">Imagem do disco %1$s</string>
+    <string name="settings_bg_image_error">Falha ao carregar a imagem</string>
+    <string name="settings_bg_custom_color">Cor personalizada</string>
+    <string name="settings_bg_picker_title">Cor personalizada</string>
+    <string name="settings_bg_picker_apply">Aplicar</string>
+    <string name="settings_bg_picker_sv_cd">Saturação e brilho</string>
+    <string name="settings_bg_picker_hue_cd">Matiz</string>
     <string name="settings_data_export">Exportar configurações</string>
     <string name="settings_data_import">Importar configurações</string>
     <string name="editor_feedback_link">Sugira uma melhoria!</string>

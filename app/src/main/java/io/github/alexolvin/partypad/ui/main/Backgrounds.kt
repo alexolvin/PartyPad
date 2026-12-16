@@ -22,17 +22,20 @@ import io.github.alexolvin.partypad.config.AppBackground
 import io.github.alexolvin.partypad.config.InkMath
 import io.github.alexolvin.partypad.config.ThemeTokens
 import io.github.alexolvin.partypad.config.Tunables
+import io.github.alexolvin.partypad.media.PhotoImporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.math.max
 
 /**
- * DS4 §4: the screen background helpers. [rememberImageInk] picks the title /
- * menu ink for an image background from the average brightness of the top 15%
- * of the picture (DS4 §4.4: contrast ≥ 4.5:1), decoded downsampled on a
- * background thread; [roundedCornerGridGaps] turns the platform rounded-corner
- * insets into the DS4 §2 grid gaps. The colorimetry itself lives in [InkMath]
- * (gate G1 keeps the numbers out of ui/).
+ * DS4 §4: the screen background helpers. [rememberBackgroundInk] picks the
+ * title / menu ink for a picture background (a bundled one or the owner's disk
+ * picture, BG2 §1) from the average brightness of the top 15% of the picture
+ * (DS4 §4.4: contrast ≥ 4.5:1), decoded downsampled on a background thread;
+ * [roundedCornerGridGaps] turns the platform rounded-corner insets into the
+ * DS4 §2 grid gaps. The colorimetry itself lives in [InkMath] (gate G1 keeps
+ * the numbers out of ui/).
  */
 
 /**
@@ -48,8 +51,24 @@ object ImageInk {
         val opts = BitmapFactory.Options().apply { inSampleSize = Tunables.inkSampleSize }
         val bmp = BitmapFactory.decodeResource(context.resources, resId, opts)
             ?: return Color.White
-        val lum = topStripLuminance(bmp)
+        val ink = inkOf(bmp)
         bmp.recycle()
+        return ink
+    }
+
+    /** BG2 §1: the ink of the owner's disk background picture — the same
+     *  luminance rule over a file decode. */
+    fun inkForFile(context: Context, file: File): Color {
+        val opts = BitmapFactory.Options().apply { inSampleSize = Tunables.inkSampleSize }
+        val bmp = BitmapFactory.decodeFile(file.path, opts) ?: return Color.White
+        val ink = inkOf(bmp)
+        bmp.recycle()
+        return ink
+    }
+
+    /** The white/black pick from a decoded bitmap's top strip. */
+    private fun inkOf(bmp: android.graphics.Bitmap): Color {
+        val lum = topStripLuminance(bmp)
         val white = InkMath.contrastRatio(InkMath.luminanceF(1f, 1f, 1f), lum)
         val black = InkMath.contrastRatio(InkMath.luminanceF(0f, 0f, 0f), lum)
         return if (white >= InkMath.contrastMin || white >= black) Color.White else Color.Black
@@ -69,22 +88,23 @@ object ImageInk {
 }
 
 /**
- * DS4 §4.4: the image ink, recomputed off the main thread; null while a colour
- * background is active or the decode is in flight (the caller falls back to the
- * theme ink).
+ * DS4 §4.4 + BG2 §1: the ink of the active picture background — a bundled one
+ * ([res]) or the owner's disk picture ([file]) — recomputed off the main
+ * thread; null while a colour background is active or the decode is in flight
+ * (the caller falls back to the theme ink). Exactly one of the two is
+ * non-null for a picture background.
  */
 @Composable
-fun rememberImageInk(res: Int?): Color? {
-    var ink by remember(res) { mutableStateOf<Color?>(null) }
+fun rememberBackgroundInk(res: Int?, file: File?): Color? {
+    var ink by remember(res, file) { mutableStateOf<Color?>(null) }
     val context = LocalContext.current
-    LaunchedEffect(res) {
-        val r = res
-        if (r == null) {
-            ink = null
-            return@LaunchedEffect
-        }
+    LaunchedEffect(res, file) {
         ink = withContext(Dispatchers.Default) {
-            ImageInk.inkFor(context.applicationContext, r)
+            when {
+                res != null -> ImageInk.inkFor(context.applicationContext, res)
+                file != null -> ImageInk.inkForFile(context.applicationContext, file)
+                else -> null
+            }
         }
     }
     return ink
@@ -130,7 +150,16 @@ fun roundedCornerGridGaps(): Pair<Float, Float> {
 fun AppBackground.imageRes(): Int? =
     (this as? AppBackground.Image)?.let { AppBackground.drawableRes(it.index) }
 
-/** The colour pair of [bg]: the swatch pair, or the theme pair for images. */
-fun AppBackground.colorPair(palette: ThemeTokens.ThemePalette): Pair<Color, Color> =
-    (this as? AppBackground.Color)?.let { it.choice.backgroundPair(palette) }
-        ?: (palette.screenBgTop to palette.screenBgBottom)
+/** BG2 §1: the file of a disk background, or null when [bg] is not one or the
+ *  file is gone (the render then falls back to the auto pair). */
+fun AppBackground.diskFile(importer: PhotoImporter): File? =
+    (this as? AppBackground.Disk)?.let { importer.backgroundFile(it.name) }
+
+/** The colour pair of [bg]: the swatch pair, the flat custom colour (BG2 §2),
+ *  or the theme pair for images (the picture covers the brush) and for a disk
+ *  background whose file is gone (BG2 §1: the render falls back to auto). */
+fun AppBackground.colorPair(palette: ThemeTokens.ThemePalette): Pair<Color, Color> = when (this) {
+    is AppBackground.Color -> choice.backgroundPair(palette)
+    is AppBackground.Custom -> AppBackground.colorOf(this).let { it to it }
+    else -> palette.screenBgTop to palette.screenBgBottom
+}
