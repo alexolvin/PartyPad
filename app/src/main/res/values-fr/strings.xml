@@ -117,6 +117,11 @@
     <string name="editor_reset_dialog_title">Réinitialiser les bornes ?</string>
     <string name="editor_reset_confirm">Réinitialiser</string>
     <string name="editor_reset_cancel">Annuler</string>
+    <!-- DEL1: delete-tile button under the equalizer + confirmation. -->
+    <string name="editor_delete_tile">Supprimer la tuile</string>
+    <string name="editor_delete_dialog_title">Supprimer cette tuile ?</string>
+    <string name="editor_delete_confirm">Supprimer</string>
+    <string name="editor_delete_cancel">Annuler</string>
     <string name="crop_title">Recadrer la photo</string>
     <string name="crop_cancel">Annuler</string>
     <string name="crop_done">Terminé</string>

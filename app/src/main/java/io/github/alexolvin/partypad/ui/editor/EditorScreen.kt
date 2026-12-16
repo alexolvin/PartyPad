@@ -163,6 +163,8 @@ fun EditorScreen(
     /** EDT1 §2: double tap on the EQ panel — the activity sends every band
      *  back to 0 dB through the same persist + live-retarget path. */
     onEqReset: () -> Unit,
+    /** DEL1: delete this tile — the activity confirms and returns to the grid. */
+    onDeleteTile: () -> Unit,
     onBack: () -> Unit,
 ) {
     // The outer box is finite (no scroll inside it) so the preview geometry can
@@ -301,6 +303,11 @@ fun EditorScreen(
                     onEqChange = onEqChange,
                     onEqReset = onEqReset,
                 )
+            }
+            SectionDivider()
+            // DEL1: tile deletion — its own band under the equalizer.
+            EditorBand(mid = true) {
+                DeleteTileRow(onDeleteTile = onDeleteTile)
             }
             SectionDivider()
             // Band E — DS4 §5.2: the second feedback location — the «Написать
@@ -861,6 +868,25 @@ private fun BoundaryRow(
                     .weight(1f)
                     .testTag("waveform_end_time"),
             )
+        }
+    }
+}
+
+/** DEL1: the delete-tile button — a labelled OutlinedButton, centred in its
+ *  own band under the equalizer. */
+@Composable
+private fun DeleteTileRow(onDeleteTile: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        OutlinedButton(
+            onClick = onDeleteTile,
+            modifier = Modifier.testTag("btn_delete_tile"),
+        ) {
+            Text(stringResource(R.string.editor_delete_tile))
         }
     }
 }

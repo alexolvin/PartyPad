@@ -28,12 +28,12 @@ android {
         minSdk = 29
         targetSdk = 36
         // Version scheme (Tesla-style): <year>.<major>.<minor>.<patch (if any)>.
-        // First release 2026: 2026.1.0; second release 2026.1.1; UX11 import-open fix: 2026.1.2; EQ1 import note: 2026.1.3; CROP1 crop-screen fix: 2026.1.4; SIZE1 size + PGN1–3 pages + PLAY1 pause + EDT1 regulators/EQ reset: 2026.1.5; BG2 disk backgrounds + custom color picker: 2026.1.6.
+        // First release 2026: 2026.1.0; second release 2026.1.1; UX11 import-open fix: 2026.1.2; EQ1 import note: 2026.1.3; CROP1 crop-screen fix: 2026.1.4; SIZE1 size + PGN1–3 pages + PLAY1 pause + EDT1 regulators/EQ reset: 2026.1.5; BG2 disk backgrounds + custom color picker: 2026.1.6; DEL1 delete-tile button: 2026.1.7.
         // versionCode = year*10000 + major*100 + minor (major < 100,
         // minor < 100; minor resets each year per GITHUB_PUBLICATION_STANDARD).
         // The formula covers 3-part versions only; a 4th component (patch) has
         // no slot yet — the build fails instead of silently colliding.
-        val ppVersionName = "2026.1.6"
+        val ppVersionName = "2026.1.7"
         val ppVersionParts = ppVersionName.split(".").map { it.toInt() }
         require(ppVersionParts.size == 3) {
             "versionCode formula supports <year>.<major>.<minor> only; got $ppVersionName"

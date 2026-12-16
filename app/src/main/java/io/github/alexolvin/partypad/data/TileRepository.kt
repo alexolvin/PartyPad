@@ -53,6 +53,26 @@ class TileRepository(private val db: AppDatabase) {
         }
     }
 
+    /**
+     * DEL1: delete one tile — the row is removed, the remaining rows compact
+     * their positions to 0..n-1 in one transaction, and [ensureStoreSize]
+     * tops the store back up to [Tunables.totalTiles] empty rows (the 3.7
+     * invariant). The tile's photo file is deleted by the editor
+     * (PhotoImporter.deletePhoto).
+     */
+    suspend fun deleteTile(id: String) {
+        db.withTransaction {
+            dao.deleteById(id)
+            val remaining = dao.getAllOrdered().map { it.toDomain() }
+            remaining.forEachIndexed { index, tile ->
+                if (tile.position != index) {
+                    dao.upsert(tile.copy(position = index).toEntity())
+                }
+            }
+        }
+        ensureStoreSize()
+    }
+
     // --- DS3 §1.1: partial updates ------------------------------------------
     // Each method writes only its own columns of the row, so an editor save of
     // one field group can never overwrite the other fields (name, photo,

@@ -114,6 +114,11 @@
     <string name="editor_reset_dialog_title">Grenzen zurücksetzen?</string>
     <string name="editor_reset_confirm">Zurücksetzen</string>
     <string name="editor_reset_cancel">Abbrechen</string>
+    <!-- DEL1: delete-tile button under the equalizer + confirmation. -->
+    <string name="editor_delete_tile">Kachel löschen</string>
+    <string name="editor_delete_dialog_title">Diese Kachel löschen?</string>
+    <string name="editor_delete_confirm">Löschen</string>
+    <string name="editor_delete_cancel">Abbrechen</string>
     <string name="crop_title">Foto zuschneiden</string>
     <string name="crop_cancel">Abbrechen</string>
     <string name="crop_done">Fertig</string>

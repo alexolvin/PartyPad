@@ -117,6 +117,11 @@
     <string name="editor_reset_dialog_title">Reimpostare i limiti?</string>
     <string name="editor_reset_confirm">Reimposta</string>
     <string name="editor_reset_cancel">Annulla</string>
+    <!-- DEL1: delete-tile button under the equalizer + confirmation. -->
+    <string name="editor_delete_tile">Eliminare la piastrella</string>
+    <string name="editor_delete_dialog_title">Eliminare questa piastrella?</string>
+    <string name="editor_delete_confirm">Eliminare</string>
+    <string name="editor_delete_cancel">Annulla</string>
     <string name="crop_title">Ritaglia foto</string>
     <string name="crop_cancel">Annulla</string>
     <string name="crop_done">Fatto</string>

@@ -137,6 +137,11 @@
     <string name="editor_reset_dialog_title">Reset clip bounds?</string>
     <string name="editor_reset_confirm">Reset</string>
     <string name="editor_reset_cancel">Cancel</string>
+    <!-- DEL1: delete-tile button under the equalizer + confirmation. -->
+    <string name="editor_delete_tile">Delete tile</string>
+    <string name="editor_delete_dialog_title">Delete this tile?</string>
+    <string name="editor_delete_confirm">Delete</string>
+    <string name="editor_delete_cancel">Cancel</string>
     <string name="crop_title">Crop photo</string>
     <string name="crop_cancel">Cancel</string>
     <string name="crop_done">Done</string>

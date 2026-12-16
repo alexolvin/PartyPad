@@ -117,6 +117,11 @@
     <string name="editor_reset_dialog_title">¿Restablecer los límites del recorte?</string>
     <string name="editor_reset_confirm">Restablecer</string>
     <string name="editor_reset_cancel">Cancelar</string>
+    <!-- DEL1: delete-tile button under the equalizer + confirmation. -->
+    <string name="editor_delete_tile">Eliminar losa</string>
+    <string name="editor_delete_dialog_title">¿Eliminar esta losa?</string>
+    <string name="editor_delete_confirm">Eliminar</string>
+    <string name="editor_delete_cancel">Cancelar</string>
     <string name="crop_title">Recortar foto</string>
     <string name="crop_cancel">Cancelar</string>
     <string name="crop_done">Hecho</string>

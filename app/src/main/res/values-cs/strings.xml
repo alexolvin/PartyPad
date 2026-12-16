@@ -120,6 +120,11 @@
     <string name="editor_reset_dialog_title">Resetovat hranice úseku?</string>
     <string name="editor_reset_confirm">Resetovat</string>
     <string name="editor_reset_cancel">Zrušit</string>
+    <!-- DEL1: delete-tile button under the equalizer + confirmation. -->
+    <string name="editor_delete_tile">Odstranit dlaždice</string>
+    <string name="editor_delete_dialog_title">Odstranit tuto dlaždice?</string>
+    <string name="editor_delete_confirm">Odstranit</string>
+    <string name="editor_delete_cancel">Zrušit</string>
     <string name="crop_title">Oříznout fotografii</string>
     <string name="crop_cancel">Zrušit</string>
     <string name="crop_done">Hotovo</string>

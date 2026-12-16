@@ -120,6 +120,11 @@
     <string name="editor_reset_dialog_title">Zresetować granice?</string>
     <string name="editor_reset_confirm">Resetuj</string>
     <string name="editor_reset_cancel">Anuluj</string>
+    <!-- DEL1: delete-tile button under the equalizer + confirmation. -->
+    <string name="editor_delete_tile">Usuń płytkę</string>
+    <string name="editor_delete_dialog_title">Usunąć tę płytkę?</string>
+    <string name="editor_delete_confirm">Usuń</string>
+    <string name="editor_delete_cancel">Anuluj</string>
     <string name="crop_title">Kadruj zdjęcie</string>
     <string name="crop_cancel">Anuluj</string>
     <string name="crop_done">Gotowe</string>

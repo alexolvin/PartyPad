@@ -5,6 +5,30 @@ All notable changes to this project are documented in this file.
 Versions follow the project scheme `<year>.<major>.<minor>.<patch>` (Tesla-style),
 not strict SemVer. The scheme is described in the project's contribution docs.
 
+## [2026.1.7] - 2026-12-16
+
+Feature release after 2026.1.6: a delete-tile button in the tile editor, with
+a confirmation dialog. The privacy policy wording about deleting a tile is
+back to its original form because the operation now exists in the app.
+
+### Added
+
+- `DEL1`: a «Delete tile» / «Удалить плитку» button under the equalizer panel
+  of the tile editor (`EditorScreen.kt` — `DeleteTileRow`, a centered outlined
+  button, test tag `btn_delete_tile`). Tapping it opens a confirmation dialog
+  («Delete this tile?» — «Delete» / «Cancel»). On confirm, in one Room
+  transaction the tile row is deleted, the remaining rows compact their
+  positions to 0..n-1 and `ensureStoreSize` tops the store back up to
+  `Tunables.totalTiles` empty rows (the 3.7 invariant); the tile's imported
+  photo file is deleted (`PhotoImporter.deletePhoto`) and the editor finishes
+  back to the home grid. «Cancel» leaves the store, the photo and the editor
+  untouched. Localized in 11 languages (en, ru, de, es, fr, it, pl, pt-BR, tr,
+  uk, cs).
+- `TileRepository.deleteTile(id)` and `TilesDao.deleteById(id)` — the
+  delete-and-compact store operation; instrumented `Del1DeleteFlowTest`
+  (3 tests on the Xiaomi device: confirm, cancel, middle-tile compaction with
+  per-tile photo files).
+
 ## [2026.1.6] - 2026-12-16
 
 Feature release after 2026.1.5: background pictures loaded from the

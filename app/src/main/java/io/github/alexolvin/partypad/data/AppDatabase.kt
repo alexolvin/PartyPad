@@ -18,6 +18,10 @@ interface TilesDao {
     @Query("SELECT * FROM tiles ORDER BY position ASC")
     suspend fun getAllOrdered(): List<TileEntity>
 
+    /** DEL1: delete a single tile row; the repository compacts positions. */
+    @Query("DELETE FROM tiles WHERE id = :id")
+    suspend fun deleteById(id: String)
+
     /** Reactive version of [getAllOrdered]: re-emits on any tiles-table change. */
     @Query("SELECT * FROM tiles ORDER BY position ASC")
     fun observeAll(): Flow<List<TileEntity>>

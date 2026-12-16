@@ -148,6 +148,10 @@ class EditorActivity : ComponentActivity() {
     // playback button that started the running preview — the screen tints it
     // with the accent while the preview plays.
     private val resetConfirmVisible = mutableStateOf(false)
+    // DEL1: the delete-tile confirmation — «Удалить эту плитку?» with
+    // «Отмена» / «Удалить»; on confirm the row is deleted and the editor
+    // finishes back to the grid.
+    private val deleteConfirmVisible = mutableStateOf(false)
     private val previewSource = mutableStateOf<PreviewSource?>(null)
 
     /** DS3 §1.2: the (from, to) window the running preview plays. The engine's
@@ -369,6 +373,8 @@ class EditorActivity : ComponentActivity() {
                     hasPlayback = hasPlaybackOccurred.value,
                     onEqChange = ::onEqChange,
                     onEqReset = ::onEqReset,
+                    // DEL1: the delete button under the equalizer.
+                    onDeleteTile = { deleteConfirmVisible.value = true },
                     // DS5 §2.1: the «‹» in the top panel. Every change is
                     // persisted as it happens and onDestroy flushes pending
                     // writes, so finishing loses nothing.
@@ -417,6 +423,37 @@ class EditorActivity : ComponentActivity() {
                             }
                         },
                         modifier = Modifier.testTag("reset_confirm_dialog"),
+                    )
+                }
+                // DEL1: the delete-tile confirmation — on confirm the row is
+                // deleted, positions compact, the photo file goes, and the
+                // editor finishes back to the grid.
+                if (deleteConfirmVisible.value) {
+                    AlertDialog(
+                        onDismissRequest = { deleteConfirmVisible.value = false },
+                        title = {
+                            Text(stringResource(R.string.editor_delete_dialog_title))
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    deleteConfirmVisible.value = false
+                                    onEditorDeleteTile()
+                                },
+                                modifier = Modifier.testTag("btn_delete_confirm"),
+                            ) {
+                                Text(stringResource(R.string.editor_delete_confirm))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = { deleteConfirmVisible.value = false },
+                                modifier = Modifier.testTag("btn_delete_cancel"),
+                            ) {
+                                Text(stringResource(R.string.editor_delete_cancel))
+                            }
+                        },
+                        modifier = Modifier.testTag("delete_confirm_dialog"),
                     )
                 }
             }
@@ -649,6 +686,22 @@ class EditorActivity : ComponentActivity() {
             "edt1 onEqReset: applied=$applied" +
                 " previewActive=${container.playbackEngine.isPreviewActive}",
         )
+    }
+
+    /** DEL1: on confirm — delete the row (compaction + top-up in the
+     *  repository), delete the tile's photo file, return to the grid. */
+    private fun onEditorDeleteTile() {
+        scope.launch {
+            val row = container.tileRepository.loadAll().firstOrNull { it.id == tileId }
+            container.tileRepository.deleteTile(tileId)
+            val draftPhoto = draft.value.photoRelPath
+            draftPhoto?.let { container.photoImporter.deletePhoto(it) }
+            row?.photoPath?.let { path ->
+                if (path != draftPhoto) container.photoImporter.deletePhoto(path)
+            }
+            Diagnostics.log("del1 onEditorDeleteTile: id=$tileId draftPhoto=$draftPhoto")
+            finish()
+        }
     }
 
     // --- Position (§3.5) ------------------------------------------------------

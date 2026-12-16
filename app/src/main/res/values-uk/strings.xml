@@ -120,6 +120,11 @@
     <string name="editor_reset_dialog_title">Скинути межі відрізка?</string>
     <string name="editor_reset_confirm">Скинути</string>
     <string name="editor_reset_cancel">Скасувати</string>
+    <!-- DEL1: delete-tile button under the equalizer + confirmation. -->
+    <string name="editor_delete_tile">Видалити плитку</string>
+    <string name="editor_delete_dialog_title">Видалити цю плитку?</string>
+    <string name="editor_delete_confirm">Видалити</string>
+    <string name="editor_delete_cancel">Скасувати</string>
     <string name="crop_title">Кадрувати</string>
     <string name="crop_cancel">Скасувати</string>
     <string name="crop_done">Готово</string>
