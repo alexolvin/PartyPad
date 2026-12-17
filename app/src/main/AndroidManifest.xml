@@ -12,19 +12,12 @@
          URIs deny the read probes on Samsung. -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
 
-    <!-- UX11 §5 (S20+ 2026-12-13): a .ppad archive is application/octet-stream
-         and the owner's copies sit in Download/ owned by other packages; on
-         One UI both the Downloads and the external-storage providers delegate
-         the open to MediaStore, which denies non-media files to a
-         READ_MEDIA_AUDIO-only app on every fallback tier of the import open.
-         All-files access (API 30+) / READ_EXTERNAL_STORAGE (below it) lifts
-         the denial; the settings screen offers the toggle on demand.
-         ScopedStorage lint: Play allows MANAGE_EXTERNAL_STORAGE for file
-         managers and backup restore — reading the owner's .ppad from
-         Download/ is that use case; the toggle is offered on demand. -->
-    <uses-permission
-        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-        tools:ignore="ScopedStorage" />
+    <!-- REL2 §2 (2026-12-16): all-files access removed — the Play review
+         forbids MANAGE_EXTERNAL_STORAGE for a media app, and the import
+         open chain works from the per-URI grant of the system picker
+         (proven on Xiaomi and S20+ in REL2 §1 without the toggle).
+         READ_EXTERNAL_STORAGE stays with maxSdk 32: on API 29–32 it is the
+         only media read, and from 33 up it is not requested at all. -->
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />

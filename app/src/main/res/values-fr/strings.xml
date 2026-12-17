@@ -57,7 +57,6 @@
     <string name="settings_backup_error_not_found">Fichier introuvable : il a peut-être été déplacé ou supprimé</string>
     <string name="settings_backup_error_no_space">Espace insuffisant pour écrire le fichier</string>
     <string name="settings_backup_error_io">Échec de la lecture ou de l\'écriture des fichiers</string>
-    <string name="settings_backup_grant_access">Accorder l\'accès à tous les fichiers</string>
     <string name="no_track">pas de piste</string>
     <string name="unavailable">indisponible</string>
     <string name="track_unavailable_toast">Piste indisponible — ouvrez l\'éditeur</string>

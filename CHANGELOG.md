@@ -5,6 +5,40 @@ All notable changes to this project are documented in this file.
 Versions follow the project scheme `<year>.<major>.<minor>.<patch>` (Tesla-style),
 not strict SemVer. The scheme is described in the project's contribution docs.
 
+## [2026.1.8] - 2026-12-17
+
+Maintenance release after 2026.1.7: the manifest loses
+`MANAGE_EXTERNAL_STORAGE` (Play review policy for media apps — the per-URI SAF
+grant covers every picker and the `.ppad` import), the privacy-policy URL
+starts answering, and the store questionnaire's IARC UGC answer is corrected.
+
+### Changed
+
+- `REL2 §1–2`: `MANAGE_EXTERNAL_STORAGE` removed from the manifest and from
+  both gate allowlists (`tools/gates/allowed_permissions*.txt` — gate G3 now
+  checks the merged release manifest against a list with no broad storage
+  right). Verified on both phones without it: track pick from internal memory
+  and the old `.ppad` import go through the system picker (per-URI SAF grant);
+  the SD-card track on the S20+ resolves through SAF as well. `READ_EXTERNAL_STORAGE`
+  stays with `maxSdk=32` (media read on API 29–32; never requested from 33+).
+- Dead code removed with the permission: `media/StorageAccess.kt` (settings
+  intent / legacy permission launchers), the `failedImportUri` retry path and
+  the «Grant access» button in `SettingsScreen.kt`, `UX11StorageAccessJvmTest`,
+  and the `settings_backup_grant_access` string in 11 locales.
+- `REL2 §3`: `Tunables.privacyPolicyUrl` now points to
+  `https://alexolvin.github.io/PartyPad/privacy.html` (HTTP 200, published
+  from the public export repo); the former `partypad-legal` URL 404s and the
+  repo is not published.
+
+### Store materials (no app code)
+
+- `REL2 §4`: seven demo photos (Will, Jess, Rob, Sammy, Jen, Rabbit, Jack)
+  re-downloaded from their Unsplash/Pexels pages and rebuilt into the demo
+  `.ppad`; the five store screenshots retaken on the release build.
+- `REL2 §5`: `store/ANSWERS.md` — the IARC UGC answer is «Нет» (user content
+  stays on the device); the data-safety permission list drops
+  `MANAGE_EXTERNAL_STORAGE`.
+
 ## [2026.1.7] - 2026-12-16
 
 Feature release after 2026.1.6: a delete-tile button in the tile editor, with

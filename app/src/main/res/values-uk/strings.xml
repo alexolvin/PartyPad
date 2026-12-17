@@ -60,7 +60,6 @@
     <string name="settings_backup_error_not_found">Файл не знайдено: його могли перемістити або видалити</string>
     <string name="settings_backup_error_no_space">Недостатньо місця для запису файла</string>
     <string name="settings_backup_error_io">Не вдалося прочитати або записати файли</string>
-    <string name="settings_backup_grant_access">Надати доступ до всіх файлів</string>
     <string name="no_track">немає треку</string>
     <string name="unavailable">недоступний</string>
     <string name="track_unavailable_toast">Трек недоступний — відкрийте редактор</string>

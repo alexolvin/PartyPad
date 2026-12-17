@@ -246,11 +246,11 @@ object Tunables {
     // system per-app language screen exists on API 33+ only.
     const val apiAppLocaleSettings = 33
     // --- Legal (3.4.6) -------------------------------------------------------
-    /** Privacy policy URL (U-L addendum item 3): the published page is
-     *  legal/privacy.html copied byte-for-byte to alexolvin.github.io/
-     *  partypad-legal by tools/publish/publish_legal.sh; the constant must
-     *  match the published URL. Publication awaits the owner contact email. */
-    const val privacyPolicyUrl = "https://alexolvin.github.io/partypad-legal/privacy.html"
+    /** Privacy policy URL (U-L addendum item 3, REL2 §3): the page lives in
+     *  the public export repo (tools/publish/sync_public.sh) at
+     *  alexolvin.github.io/PartyPad/privacy.html — HTTP 200 since 2026-12-17;
+     *  the former partypad-legal repo 404s and is not published. */
+    const val privacyPolicyUrl = "https://alexolvin.github.io/PartyPad/privacy.html"
 
     // --- Feedback (DS4 §5) ----------------------------------------------------
     /** The single feedback address (DS4 §5): the owner registers the mailbox and
