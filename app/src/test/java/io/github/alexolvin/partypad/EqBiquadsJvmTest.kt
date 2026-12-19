@@ -21,13 +21,13 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * UX12 §3 on the host JVM: the five-band EQ's frequency response, measured in
- * the TIME domain (sine through [TileEqProcessor]) against the Cookbook's
- * FREQUENCY domain (the transfer function re-evaluated here, independently of
- * [EqBiquads]' coefficient code).
+ * UX12 §3 / EQ2 on the host JVM: the seven-band EQ's frequency response,
+ * measured in the TIME domain (sine through [TileEqProcessor]) against the
+ * Cookbook's FREQUENCY domain (the transfer function re-evaluated here,
+ * independently of [EqBiquads]' coefficient code).
  *
- * Peaking bands (230/910/4000 Hz) give exactly the set gain at their band
- * frequency — the Cookbook's peaking property — asserted as 12 ± 0.5 dB.
+ * Peaking bands (150/400/1000/2500/6300 Hz) give exactly the set gain at
+ * their band frequency — the Cookbook's peaking property — 12 ± 0.5 dB.
  *
  * The two SHELVES do not: an RBJ shelf reaches the set gain only AWAY from its
  * corner; at the corner itself it sits at roughly half the gain in dB (the
@@ -162,7 +162,7 @@ class EqBiquadsJvmTest {
 
     @Test
     fun peakingBandsGivePlus12AtTheirFrequency() {
-        for (band in 1..3) {
+        for (band in 1 until Tunables.eqBandCount - 1) {
             val eq = IntArray(Tunables.eqBandCount) { if (it == band) 120 else 0 }
             val gain = gainDb(pipeline(TileEqProcessor(eq)), Tunables.eqBandFreqsHz[band].toDouble(), eq)
             assertEquals("peaking band $band", 12.0, gain, 0.5)
@@ -180,7 +180,7 @@ class EqBiquadsJvmTest {
     @Test
     fun highShelfAppliesPlus12AboveItsCorner() {
         // The shelf's pass region: 20 kHz, above the 14 kHz corner.
-        val eq = IntArray(Tunables.eqBandCount) { if (it == 4) 120 else 0 }
+        val eq = IntArray(Tunables.eqBandCount) { if (it == Tunables.eqBandCount - 1) 120 else 0 }
         val gain = gainDb(pipeline(TileEqProcessor(eq)), 20000.0, eq)
         assertEquals("high shelf pass region", 12.0, gain, 0.5)
     }
@@ -194,27 +194,29 @@ class EqBiquadsJvmTest {
         val measuredLow = gainDb(pipeline(TileEqProcessor(eqLow)), 60.0, eqLow)
         assertEquals("low shelf corner", cookbookDb(low, 60.0), measuredLow, 0.5)
 
-        val high = bandCoeffs(4, 120)
-        val eqHigh = IntArray(Tunables.eqBandCount) { if (it == 4) 120 else 0 }
+        val high = bandCoeffs(Tunables.eqBandCount - 1, 120)
+        val eqHigh =
+            IntArray(Tunables.eqBandCount) { if (it == Tunables.eqBandCount - 1) 120 else 0 }
         val measuredHigh = gainDb(pipeline(TileEqProcessor(eqHigh)), 14000.0, eqHigh)
         assertEquals("high shelf corner", cookbookDb(high, 14000.0), measuredHigh, 0.5)
     }
 
     @Test
     fun crossFrequencyChecksAreFlat() {
-        // Task §3: 60 Hz +12 leaves 910 Hz untouched; 14K +12 leaves 230 Hz.
+        // EQ2: 60 Hz +12 leaves the 1000 Hz band untouched; 14K +12 leaves 150 Hz.
         val eqLow = IntArray(Tunables.eqBandCount) { if (it == 0) 120 else 0 }
         assertEquals(
-            "low shelf at 910 Hz",
+            "low shelf at 1000 Hz",
             0.0,
-            gainDb(pipeline(TileEqProcessor(eqLow)), 910.0, eqLow),
+            gainDb(pipeline(TileEqProcessor(eqLow)), 1000.0, eqLow),
             1.0,
         )
-        val eqHigh = IntArray(Tunables.eqBandCount) { if (it == 4) 120 else 0 }
+        val eqHigh =
+            IntArray(Tunables.eqBandCount) { if (it == Tunables.eqBandCount - 1) 120 else 0 }
         assertEquals(
-            "high shelf at 230 Hz",
+            "high shelf at 150 Hz",
             0.0,
-            gainDb(pipeline(TileEqProcessor(eqHigh)), 230.0, eqHigh),
+            gainDb(pipeline(TileEqProcessor(eqHigh)), 150.0, eqHigh),
             1.0,
         )
     }
@@ -258,9 +260,13 @@ class EqBiquadsJvmTest {
     @Test
     fun nyquistGuardSkipsBandsAtHalfTheSampleRate() {
         // 22050 Hz: 0.45 × Fs = 9922 Hz — the 14 kHz band must be skipped
-        // (identity coefficients), the 4 kHz band must not.
+        // (identity coefficients), the 2.5 kHz band must not.
         val out = FloatArray(EqBiquads.COEFFS_PER_BAND * 2)
-        assertFalse(EqBiquads.coeffsInto(out, EqBiquads.COEFFS_PER_BAND, 4, 120, 22050))
+        assertFalse(
+            EqBiquads.coeffsInto(
+                out, EqBiquads.COEFFS_PER_BAND, Tunables.eqBandCount - 1, 120, 22050,
+            ),
+        )
         for (k in 0 until EqBiquads.COEFFS_PER_BAND) {
             assertEquals(
                 EqBiquads.IDENTITY[k],
@@ -268,7 +274,7 @@ class EqBiquadsJvmTest {
                 0f,
             )
         }
-        assertTrue(EqBiquads.coeffsInto(out, 0, 3, 120, 22050))
-        assertTrue(EqBiquads.coeffsInto(out, 0, 4, 120, 48000))
+        assertTrue(EqBiquads.coeffsInto(out, 0, 4, 120, 22050))
+        assertTrue(EqBiquads.coeffsInto(out, 0, Tunables.eqBandCount - 1, 120, 48000))
     }
 }

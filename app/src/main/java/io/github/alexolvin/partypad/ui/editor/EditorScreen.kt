@@ -294,7 +294,7 @@ fun EditorScreen(
                 ParamSliderColumns(draft, onFadeInChange, onFadeOutChange, onGainChange)
             }
             SectionDivider()
-            // UX12 §2: the five-band equalizer — its own band under the
+            // UX12 §2 / EQ2: the seven-band equalizer — its own band under the
             // regulators (the same band colour and rounding language as the
             // regulator panel), above the feedback link.
             EditorBand(mid = true) {
@@ -1296,14 +1296,14 @@ private fun ParamRegulator(
     }
 }
 
-/** UX12 §2: the frequency label under each slider — the task's 60/230/910/4K/14K. */
+/** UX12 §2: the frequency label under each slider — EQ2: 60/150/400/1K/2K/6K/14K. */
 private fun eqFreqLabel(hz: Int): String =
     if (hz >= Tunables.freqKiloHz) "${hz / Tunables.freqKiloHz}K" else hz.toString()
 
 /**
- * UX12 §2: the five-band parametric equalizer — the scale column (+12 / 0 /
- * −12) at the left, the five vertical sliders at the right, the frequency
- * labels under the tracks. Each slider: a thin rounded track, the accent fill
+ * UX12 §2 / EQ2: the seven-band parametric equalizer — the scale column
+ * (+12 / 0 / −12) at the left, the vertical sliders at the right, the
+ * frequency labels under the tracks. Each slider: a thin rounded track, the accent fill
  * from the track bottom up to the thumb, and a ROUND thumb whose diameter is
  * the height of the frequency-label row (measured at composition with the same
  * style the labels render with; the UX12 report carries the dp value). Every

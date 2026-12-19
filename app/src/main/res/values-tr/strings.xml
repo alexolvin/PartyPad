@@ -54,6 +54,7 @@
     <string name="settings_backup_error_not_found">Dosya bulunamadı — taşınmış veya silinmiş olabilir</string>
     <string name="settings_backup_error_no_space">Dosyayı yazmak için yeterli alan yok</string>
     <string name="settings_backup_error_io">Dosyalar okunamadı veya yazılamadı</string>
+    <string name="settings_backup_grant_access">Tüm dosyalara erişim ver</string>
     <string name="no_track">parça yok</string>
     <string name="unavailable">kullanılamıyor</string>
     <string name="track_unavailable_toast">Parça kullanılamıyor — editörü açın</string>

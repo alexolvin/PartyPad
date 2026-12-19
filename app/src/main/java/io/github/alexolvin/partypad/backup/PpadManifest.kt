@@ -13,8 +13,10 @@ import org.json.JSONObject
  * `"track": {"file", "display_name", "duration_ms"}|null`, `<n>` = tile
  * position. Since `format_version` 2 the tile carries `color_key` (the
  * lowercase [TileColor] key); since `format_version` 3 it carries
- * `eq_db_x10` (UX12 §2 — five equalizer bands in tenths of a dB; a v1–v2
- * document imports with zero bands). Since `format_version` 4 the settings
+ * `eq_db_x10` (UX12 §2 — equalizer bands in tenths of a dB; EQ2: seven bands
+ * since the app v9 schema, and a document whose array length differs from
+ * the current band count imports with zero bands — its old settings are
+ * ignored, not half-mapped). Since `format_version` 4 the settings
  * carry `grid_pages` (PGN1 — the paged grid; a v1–v3 document imports with
  * the store default page count and its tile rows padded empty up to the full
  * store). Since `format_version` 5 a `disk:` background key carries its
@@ -47,8 +49,9 @@ data class PpadTileEntry(
     val fadeInMs: Int,
     val fadeOutMs: Int,
     val gainDbX10: Int,
-    /** UX12 §2: the five equalizer bands in tenths of a dB (format v3);
-     *  v1–v2 documents import with the store default (all zeros). */
+    /** UX12 §2 / EQ2: the seven equalizer bands in tenths of a dB (format v3);
+     *  v1–v2 documents and documents with a mismatched array length import
+     *  with the store default (all zeros). */
     val eqDbX10: List<Int> = List(Tunables.eqBandCount) { Tunables.eqDefaultDbX10 },
     val photo: String?,
     val track: PpadTrackEntry?,
@@ -77,8 +80,9 @@ data class PpadManifest(
 fun PpadManifest.toJsonObject(): JSONObject {
     val tilesArray = JSONArray()
     tiles.forEach { tile ->
-        // UX12 §2: the equalizer bands travel as a JSON array of five ints
-        // (tenths of a dB); built element-wise — JSONArray has no collection
+        // UX12 §2: the equalizer bands travel as a JSON array of eqBandCount
+        // ints (tenths of a dB; the length is the band-count contract the
+        // import checks); built element-wise — JSONArray has no collection
         // constructor on every runtime this suite sees.
         val eqArray = JSONArray()
         tile.eqDbX10.forEach { eqArray.put(it) }
@@ -167,15 +171,19 @@ fun JSONObject.toManifest(): PpadManifest {
             fadeOutMs = o.optInt("fade_out_ms", Tunables.fadeOutDefaultMs),
             gainDbX10 = o.optInt("gain_db_x10", Tunables.gainDefaultDbX10),
             // UX12 §2: v1–v2 documents carry no eq_db_x10 — the equalizer
-            // imports as zero bands; values outside the ±12 dB range (a
-            // hand-edited document) are clamped, the same clamp the editor
-            // and the Room read path apply.
-            eqDbX10 = o.optJSONArray("eq_db_x10")?.let { arr ->
-                List(Tunables.eqBandCount) { i ->
-                    arr.optInt(i, Tunables.eqDefaultDbX10)
-                        .coerceIn(Tunables.eqMinDbX10, Tunables.eqMaxDbX10)
-                }
-            } ?: List(Tunables.eqBandCount) { Tunables.eqDefaultDbX10 },
+            // imports as zero bands; EQ2: a document whose array length
+            // differs from the current band count (the five-band UX12 files)
+            // is ignored too — flat zero bands, not a half-mapped mix. Values
+            // outside the ±12 dB range (a hand-edited document) are clamped,
+            // the same clamp the editor and the Room read path apply.
+            eqDbX10 = o.optJSONArray("eq_db_x10")
+                ?.takeIf { it.length() == Tunables.eqBandCount }
+                ?.let { arr ->
+                    List(Tunables.eqBandCount) { i ->
+                        arr.optInt(i, Tunables.eqDefaultDbX10)
+                            .coerceIn(Tunables.eqMinDbX10, Tunables.eqMaxDbX10)
+                    }
+                } ?: List(Tunables.eqBandCount) { Tunables.eqDefaultDbX10 },
             photo = o.optStringOrNull("photo"),
             track = track?.let {
                 PpadTrackEntry(

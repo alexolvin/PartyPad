@@ -117,7 +117,7 @@ class TileRepository(private val db: AppDatabase) {
     suspend fun updateParams(id: String, fadeInMs: Int, fadeOutMs: Int, gainDbX10: Int) =
         dao.updateParams(id, fadeInMs, fadeOutMs, gainDbX10, System.currentTimeMillis())
 
-    /** UX12 §2: the equalizer group — the five eq columns, nothing else (DS3 §1.1). */
+    /** UX12 §2: the equalizer group — the eq columns, nothing else (DS3 §1.1). */
     suspend fun updateEq(id: String, eqDbX10: List<Int>) =
         dao.updateEq(
             id,
@@ -126,6 +126,8 @@ class TileRepository(private val db: AppDatabase) {
             eqDbX10.getOrElse(2) { Tunables.eqDefaultDbX10 },
             eqDbX10.getOrElse(3) { Tunables.eqDefaultDbX10 },
             eqDbX10.getOrElse(4) { Tunables.eqDefaultDbX10 },
+            eqDbX10.getOrElse(5) { Tunables.eqDefaultDbX10 },
+            eqDbX10.getOrElse(6) { Tunables.eqDefaultDbX10 },
             System.currentTimeMillis(),
         )
 

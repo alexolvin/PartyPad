@@ -32,6 +32,8 @@ fun TileEntity.toDomain(): Tile = Tile(
         eqBand2DbX10.coerceIn(Tunables.eqMinDbX10, Tunables.eqMaxDbX10),
         eqBand3DbX10.coerceIn(Tunables.eqMinDbX10, Tunables.eqMaxDbX10),
         eqBand4DbX10.coerceIn(Tunables.eqMinDbX10, Tunables.eqMaxDbX10),
+        eqBand5DbX10.coerceIn(Tunables.eqMinDbX10, Tunables.eqMaxDbX10),
+        eqBand6DbX10.coerceIn(Tunables.eqMinDbX10, Tunables.eqMaxDbX10),
     ),
     updatedAt = updatedAt,
 )
@@ -60,5 +62,7 @@ fun Tile.toEntity(): TileEntity = TileEntity(
     eqBand2DbX10 = eqDbX10.getOrElse(2) { Tunables.eqDefaultDbX10 },
     eqBand3DbX10 = eqDbX10.getOrElse(3) { Tunables.eqDefaultDbX10 },
     eqBand4DbX10 = eqDbX10.getOrElse(4) { Tunables.eqDefaultDbX10 },
+    eqBand5DbX10 = eqDbX10.getOrElse(5) { Tunables.eqDefaultDbX10 },
+    eqBand6DbX10 = eqDbX10.getOrElse(6) { Tunables.eqDefaultDbX10 },
     updatedAt = updatedAt,
 )

@@ -87,10 +87,11 @@ interface TilesDao {
     )
 
     // UX12 §2: the equalizer is its own parameter group — a partial update that
-    // writes only the five eq columns (DS3 §1.1), never the fade/gain ones.
+    // writes only the eq columns (DS3 §1.1), never the fade/gain ones.
     @Query(
         "UPDATE tiles SET eq_db_x10_0 = :eq0, eq_db_x10_1 = :eq1," +
             " eq_db_x10_2 = :eq2, eq_db_x10_3 = :eq3, eq_db_x10_4 = :eq4," +
+            " eq_db_x10_5 = :eq5, eq_db_x10_6 = :eq6," +
             " updated_at = :updatedAt WHERE id = :id",
     )
     suspend fun updateEq(
@@ -100,6 +101,8 @@ interface TilesDao {
         eq2: Int,
         eq3: Int,
         eq4: Int,
+        eq5: Int,
+        eq6: Int,
         updatedAt: Long,
     )
 
@@ -134,12 +137,13 @@ interface WaveformPeaksCacheDao {
  * replaces the `gender` column with `color_key` (UX4 §2.1) via
  * [AppMigrations.V5_TO_V6]; version 7 reduces the palette keys to four
  * (DS1 §2.3) via [AppMigrations.V6_TO_V7]; version 8 adds the five equalizer
- * columns (UX12 §2) via [AppMigrations.V7_TO_V8]. The in-memory test database
- * is created straight at the current version.
+ * columns (UX12 §2) via [AppMigrations.V7_TO_V8]; version 9 adds two more
+ * equalizer columns (EQ2 — seven bands) via [AppMigrations.V8_TO_V9]. The
+ * in-memory test database is created straight at the current version.
  */
 @Database(
     entities = [TileEntity::class, WaveformPeaksCacheEntity::class],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

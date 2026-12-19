@@ -21,7 +21,7 @@ Grid of sound tiles: tap a tile to play it. Offline, no ads, no tracking.
 ```
 
 ### Full description
-- full: 1245 симв. (лимит 4000)
+- full: 1246 симв. (лимит 4000)
 
 ```
 PartyPad is a sound board on a grid of tiles. Each tile stores one audio file and an optional photo: tap a tile and the sound plays at once.
@@ -32,7 +32,7 @@ Build your own grid:
 - name tiles — the name shows on the tile.
 
 Sound:
-- five-band equalizer per tile;
+- seven-band equalizer per tile;
 - play and pause by tap, position indicator, seek by tapping the waveform;
 - FLAC, MP3 and other formats supported by the player.
 
@@ -83,7 +83,7 @@ PartyPad — звуковой пульт на сетке плиток. В каж
 - имена плиток — имя показывается на плитке.
 
 Звук:
-- пятиполосный эквалайзер для каждой плитки;
+- семиполосный эквалайзер для каждой плитки;
 - пауза и продолжение по тапу, указатель позиции, перемотка по тапу на волну;
 - FLAC, MP3 и другие форматы, поддерживаемые плеером.
 

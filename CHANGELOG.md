@@ -5,6 +5,42 @@ All notable changes to this project are documented in this file.
 Versions follow the project scheme `<year>.<major>.<minor>.<patch>` (Tesla-style),
 not strict SemVer. The scheme is described in the project's contribution docs.
 
+## [2026.1.9] - 2026-12-19
+
+Fix-and-feature release after 2026.1.8: the `.ppad` import from the SD card on
+the owner's S20+ (One UI, Android 13) answered «нет доступа к файлу» and
+repeated picks did not help; the tile equalizer grows from five to seven bands.
+
+### Added
+
+- `EQ2` (owner request 2026-12-19): the tile equalizer has seven bands —
+  60 Hz low shelf, 150/400/1000/2500/6300 Hz peaking (Q = 0.9), 14 kHz high
+  shelf. The editor sliders, the `.ppad` `eq_db_x10` array and the Room
+  columns follow the new band count; the Room schema-9 migration `V8_TO_V9`
+  adds the two new columns with the zero default.
+- Old `.ppad` files stay compatible: a document whose `eq_db_x10` array
+  length differs from the current band count (the five-band 2026.1.x files)
+  imports with the flat zero EQ — the old settings are ignored, not
+  half-mapped.
+
+### Fixed
+
+- `REL3`: SD-card and other-owner folders are openable by the import chain
+  again:
+  - `SafUris.rawPathOf` now derives the mount path of a secondary-volume
+    document id (`2DD4-1907:…` → `/storage/2DD4-1907/…`); before it an SD
+    document carried no path and tiers 2–4 of the import open chain never ran;
+  - `MANAGE_EXTERNAL_STORAGE` is back in the manifest and both gate allowlists:
+    on One UI the `com.android.externalstorage` provider has no MANAGE of its
+    own (DS2 §1) and denies document-URI reads on both volumes, and without
+    our all-files view the MediaStore rows of other owners stay invisible;
+  - the «Выдать доступ ко всем файлам» button and the auto-retry on resume are
+    restored (`media/StorageAccess.kt`, `SettingsScreen.kt`,
+    `settings_backup_grant_access` in 11 locales) — MANAGE is a special
+    permission and is not granted at install.
+- The merged manifest holds six permissions again; `READ_EXTERNAL_STORAGE`
+  stays capped at API 32 and the rest of the REL2 changes are untouched.
+
 ## [2026.1.8] - 2026-12-17
 
 Maintenance release after 2026.1.7: the manifest loses

@@ -54,6 +54,7 @@
     <string name="settings_backup_error_not_found">Datei nicht gefunden — sie wurde möglicherweise verschoben oder gelöscht</string>
     <string name="settings_backup_error_no_space">Nicht genug Speicherplatz zum Schreiben der Datei</string>
     <string name="settings_backup_error_io">Dateien konnten nicht gelesen oder geschrieben werden</string>
+    <string name="settings_backup_grant_access">Zugriff auf alle Dateien gewähren</string>
     <string name="no_track">kein Track</string>
     <string name="unavailable">nicht verfügbar</string>
     <string name="track_unavailable_toast">Track nicht verfügbar — Editor öffnen</string>

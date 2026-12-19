@@ -126,6 +126,25 @@ class UX11ImportOpenJvmTest {
         assertEquals(null, SafUris.storageDocIdOf("/data/local/tmp/x.ppad"))
     }
 
+    /** REL3: a secondary-volume document id carries its mount path — without
+     *  it an SD document had no path and tiers 2–4 of the import chain never
+     *  ran on the owner's S20+ (the SD import of release 2026.1.8). */
+    @Test
+    fun rawPathOfDerivesSecondaryVolumeMount() {
+        assertEquals(
+            "/storage/2DD4-1907/Files/owner.ppad",
+            SafUris.rawPathOf(Uri.parse(
+                "content://com.android.externalstorage.documents/document/" +
+                    "2DD4-1907%3AFiles%2Fowner.ppad")),
+        )
+        assertEquals(
+            "/storage/emulated/0/Download/S8/big_old.ppad",
+            SafUris.rawPathOf(Uri.parse(
+                "content://com.android.externalstorage.documents/document/" +
+                    "primary%3ADownload%2FS8%2Fbig_old.ppad")),
+        )
+    }
+
     /** A denied provider and a denied POSIX open still leave the
      *  external-storage provider — it opens the document without MediaStore. */
     @Test

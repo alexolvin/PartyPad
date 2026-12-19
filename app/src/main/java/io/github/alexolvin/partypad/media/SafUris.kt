@@ -73,17 +73,26 @@ object SafUris {
 
     /**
      * UX11 §4: the filesystem path behind [uri], or null when the URI carries
-     * none — a `file` path as-is, a Downloads `raw:<path>` document id, or an
-     * external-storage `primary:<rel>` id (the internal volume only; an SD
-     * volume's mount point is not derivable from the id). The import fallback
-     * chain uses it when the picked provider denies the open.
+     * none — a `file` path as-is, a Downloads `raw:<path>` document id, an
+     * external-storage `primary:<rel>` id, or a secondary-volume
+     * `<volume>:<rel>` id: the document-id prefix of a non-primary volume is
+     * the volume id, and its mount point is `/storage/<volume-id>/` (the SD
+     * card on the owner's S20+ is `2DD4-1907:` → `/storage/2DD4-1907/…`).
+     * REL3 (2026-12-17): without this an SD document had no path and tiers
+     * 2–4 of the import open chain never ran on the S20+. The chain uses it
+     * when the picked provider denies the open.
      */
     fun rawPathOf(uri: Uri): String? {
         if (uri.scheme == "file") return uri.path
         val docId = treeDocIdOf(uri) ?: return null
+        val m = Regex("^([^:/]+):(.+)$").matchEntire(docId)
         return when {
             docId.startsWith("raw:") -> docId.removePrefix("raw:")
             docId.startsWith("primary:") -> "/storage/emulated/0/" + docId.removePrefix("primary:")
+            m != null -> {
+                val (volume, rel) = m.destructured
+                "/storage/$volume/$rel"
+            }
             else -> null
         }
     }

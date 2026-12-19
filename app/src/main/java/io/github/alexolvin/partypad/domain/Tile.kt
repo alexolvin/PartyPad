@@ -132,7 +132,7 @@ data class Tile(
     val fadeInMs: Int = Tunables.fadeInDefaultMs,
     val fadeOutMs: Int = Tunables.fadeOutDefaultMs,
     val gainDbX10: Int = Tunables.gainDefaultDbX10,
-    // UX12 §2: the per-tile five-band equalizer — one value per band in
+    // UX12 §2 / EQ2: the per-tile seven-band equalizer — one value per band in
     // tenths of dB (band order = [Tunables.eqBandFreqsHz]); the default list
     // is silence. A `List` (value equality) so the editor's draft state keeps
     // structural equality; the audio layer converts to `IntArray` per buffer.

@@ -1,5 +1,6 @@
 package io.github.alexolvin.partypad.ui.main
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -90,6 +91,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.compose.AsyncImage
 import com.mikepenz.aboutlibraries.ui.compose.LibraryDefaults
 import com.mikepenz.aboutlibraries.ui.compose.android.produceLibraries
@@ -112,6 +114,7 @@ import io.github.alexolvin.partypad.domain.GridShrinker
 import io.github.alexolvin.partypad.domain.GridSpec
 import io.github.alexolvin.partypad.domain.Tile
 import io.github.alexolvin.partypad.media.PhotoImporter
+import io.github.alexolvin.partypad.media.StorageAccess
 import io.github.alexolvin.partypad.ui.common.feedbackClick
 import io.github.alexolvin.partypad.ui.theme.LocalPalette
 import java.time.LocalDateTime
@@ -286,6 +289,11 @@ private fun SettingsMain(
         if (uri != null) pendingImport = uri
     }
 
+    // UX11 §5: the uri of a NO_ACCESS-denied import — the grant action below
+    // keeps it, and the resume observer retries the import once the
+    // permission lands, so the owner never re-picks the file.
+    var failedImportUri by remember { mutableStateOf<Uri?>(null) }
+
     fun runImport(uri: Uri) {
         importing = true
         scope.launch {
@@ -308,16 +316,43 @@ private fun SettingsMain(
                     base
                 }
                 messageIsError = false
+                failedImportUri = null
             } catch (e: PpadException) {
                 // UX11 §2: the generic message must not swallow the cause —
                 // log the full chain (uri + Throwable).
                 Log.e(TAG, "import failed: uri=$uri kind=${e.kind}", e)
                 message = errorTexts[e.kind]
                 messageIsError = true
+                // UX11 §5: a denial is fixable — remember the uri while no
+                // access can open it yet.
+                failedImportUri = if (e.kind == PpadErrorKind.NO_ACCESS) uri else null
             } finally {
                 importing = false
             }
         }
+    }
+
+    // UX11 §5: below API 30 the legacy permission covers the read, and its
+    // dialog is the whole grant flow; on 30+ the all-files screen is.
+    val legacyPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val uri = failedImportUri
+        if (granted && uri != null) {
+            failedImportUri = null
+            runImport(uri)
+        }
+    }
+
+    // UX11 §5: coming back from the all-files screen with the toggle on
+    // finishes the import the denial interrupted — no re-pick needed.
+    LifecycleResumeEffect(failedImportUri) {
+        val uri = failedImportUri
+        if (uri != null && StorageAccess.isGranted(context)) {
+            failedImportUri = null
+            runImport(uri)
+        }
+        onPauseOrDispose { }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -433,6 +468,28 @@ private fun SettingsMain(
                         },
                     )
                 }
+                // UX11 §5: the denial has a fix — offer the grant action
+                // right under the cause; the resume observer retries the
+                // import once the permission lands.
+                val failedUri = failedImportUri
+                if (failedUri != null && !StorageAccess.isGranted(context)) {
+                    Spacer(Modifier.height(ThemeTokens.editorChipPadDp))
+                    TextButton(
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                context.startActivity(StorageAccess.settingsIntent(context))
+                            } else {
+                                legacyPermissionLauncher.launch(
+                                    Manifest.permission.READ_EXTERNAL_STORAGE,
+                                )
+                            }
+                        },
+                        modifier = Modifier.testTag("backup_grant_access"),
+                    ) {
+                        Text(stringResource(R.string.settings_backup_grant_access))
+                    }
+                }
+
                 Spacer(Modifier.height(ThemeTokens.settingsGroupGapDp))
                 GroupLabel(stringResource(R.string.settings_group_support))
                 SettingsCard {

@@ -1,7 +1,7 @@
 package io.github.alexolvin.partypad.audio
 
 /**
- * UX12 §2: live equalizer — the sibling of [LiveGainSink] for the five-band EQ:
+ * UX12 §2 / EQ2: live equalizer — the sibling of [LiveGainSink] for the seven-band EQ:
  * the renderers factory exposes the [TileEqProcessor] it built so
  * [io.github.alexolvin.partypad.audio.PlaybackEngine] can retarget the bands
  * WHILE a clip plays (the editor sliders during the preview) without rebuilding

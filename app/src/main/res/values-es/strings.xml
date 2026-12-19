@@ -57,6 +57,7 @@
     <string name="settings_backup_error_not_found">Archivo no encontrado: puede que se haya movido o eliminado</string>
     <string name="settings_backup_error_no_space">Espacio insuficiente para escribir el archivo</string>
     <string name="settings_backup_error_io">No se pudieron leer o escribir los archivos</string>
+    <string name="settings_backup_grant_access">Conceder acceso a todos los archivos</string>
     <string name="no_track">sin pista</string>
     <string name="unavailable">no disponible</string>
     <string name="track_unavailable_toast">Pista no disponible — abre el editor</string>

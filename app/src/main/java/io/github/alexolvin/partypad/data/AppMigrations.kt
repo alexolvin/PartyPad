@@ -29,6 +29,22 @@ object AppMigrations {
     }
 
     /**
+     * v8 → v9 (EQ2, owner request 2026-12-19): the equalizer grows from five
+     * to seven bands — bands 5–6 join `tiles` as two more per-band columns
+     * with 0 (silence) as the default. Plain ADD COLUMN ×2: no table rebuild,
+     * the existing columns and the unique position index stay untouched.
+     */
+    val V8_TO_V9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            (5 until 7).forEach { band ->
+                db.execSQL(
+                    "ALTER TABLE `tiles` ADD COLUMN `eq_db_x10_$band` INTEGER NOT NULL DEFAULT 0",
+                )
+            }
+        }
+    }
+
+    /**
      * v6 → v7 (DS1 §2.3, owner decision 2026-12-09): the nine-key palette is
      * reduced to four (blue, pink, orange, grey). The pre-DS1 keys migrate per
      * the owner table: indigo/violet/teal → blue, red → pink, green → grey;

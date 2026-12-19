@@ -57,6 +57,7 @@
     <string name="settings_backup_error_not_found">Arquivo não encontrado: ele pode ter sido movido ou excluído</string>
     <string name="settings_backup_error_no_space">Espaço insuficiente para gravar o arquivo</string>
     <string name="settings_backup_error_io">Falha ao ler ou gravar arquivos</string>
+    <string name="settings_backup_grant_access">Conceder acesso a todos os arquivos</string>
     <string name="no_track">sem faixa</string>
     <string name="unavailable">indisponível</string>
     <string name="track_unavailable_toast">Faixa indisponível — abra o editor</string>

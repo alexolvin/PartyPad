@@ -62,6 +62,7 @@
     <string name="settings_backup_error_not_found">File not found — it may have been moved or deleted</string>
     <string name="settings_backup_error_no_space">Not enough space to write the file</string>
     <string name="settings_backup_error_io">Failed to read or write files</string>
+    <string name="settings_backup_grant_access">Grant access to all files</string>
 
     <!-- Tile badges (3.2) -->
     <string name="no_track">No track</string>

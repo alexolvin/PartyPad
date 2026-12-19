@@ -15,13 +15,14 @@ import kotlin.math.sqrt
 import kotlin.math.pow
 
 /**
- * UX12 §2: the five-band parametric EQ coefficient math — the Audio EQ
+ * UX12 §2 / EQ2: the seven-band parametric EQ coefficient math — the Audio EQ
  * Cookbook (W3C, https://www.w3.org/TR/audio-eq-cookbook/, Bristow-Johnson),
  * copied locally in evidence/UX12/cookbook/ (sha256 in SHA256SUMS.txt).
  *
- * Band kinds follow the task's band order ([Tunables.eqBandFreqsHz]):
- * band 0 low-shelf (60 Hz), bands 1..3 peaking with Q = 0.9 (230/910/4000 Hz),
- * band 4 high-shelf (14 kHz). The shelves use the cookbook's S case with
+ * Band kinds follow the band order ([Tunables.eqBandFreqsHz]):
+ * band 0 low-shelf (60 Hz), bands 1..5 peaking with Q = 0.9 (150/400/1000/
+ * 2500/6300 Hz), band 6 high-shelf (14 kHz) — EQ2 widened the middle from
+ * three to five bands. The shelves use the cookbook's S case with
  * S = 1 (the steepest monotone shelf); the peaking bands the Q case.
  *
  * Formula sources (cookbook sections «peakingEQ», «lowShelf», «highShelf»):

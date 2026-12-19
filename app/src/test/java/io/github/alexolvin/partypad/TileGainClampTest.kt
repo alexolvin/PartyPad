@@ -35,6 +35,8 @@ class TileGainClampTest {
         eqBand2DbX10 = 0,
         eqBand3DbX10 = 0,
         eqBand4DbX10 = 0,
+        eqBand5DbX10 = 0,
+        eqBand6DbX10 = 0,
         updatedAt = 0L,
     )
 

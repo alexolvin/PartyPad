@@ -15,14 +15,16 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * UX12 §2/§3: the v7 → v8 migration on the host JVM (Robolectric), mirroring
- * [Ux4MigrationTest]'s raw-SQL pattern — the v7 schema is seeded by hand
- * (exported Room schema 7.json) and [AppMigrations.V7_TO_V8] is applied by
- * hand, because the pre-v8 schema is not producible with the current Room
- * entities.
+ * UX12 §2/§3 + EQ2: the v7 → v8 → v9 migrations on the host JVM (Robolectric),
+ * mirroring [Ux4MigrationTest]'s raw-SQL pattern — the v7 schema is seeded by
+ * hand (exported Room schema 7.json) and [AppMigrations.V7_TO_V8] and
+ * [AppMigrations.V8_TO_V9] are applied by hand, because the pre-v8 schema is
+ * not producible with the current Room entities.
  *
- * The task's check: after the migration every existing tile field is
- * UNCHANGED and the five new `eq_db_x10_N` columns hold the zero default.
+ * The task's check: after the migrations every existing tile field is UNCHANGED
+ * and the seven `eq_db_x10_N` columns (bands 0–4 via v7→v8, bands 5–6 via
+ * v8→v9) hold the zero default; a second test pins that v8→v9 keeps the five
+ * old bands' values and zeroes only the two new ones.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
@@ -60,8 +62,30 @@ class UX12MigrationJvmTest {
         val fadeInMs: Int, val fadeOutMs: Int, val gainDbX10: Int, val updatedAt: Long,
     )
 
+    /** The v8 `tiles` schema — the v7 schema plus the five EQ columns. */
+    private val tilesV8Columns =
+        tilesV7Columns +
+            ", `eq_db_x10_0` INTEGER NOT NULL DEFAULT 0, " +
+            "`eq_db_x10_1` INTEGER NOT NULL DEFAULT 0, " +
+            "`eq_db_x10_2` INTEGER NOT NULL DEFAULT 0, " +
+            "`eq_db_x10_3` INTEGER NOT NULL DEFAULT 0, " +
+            "`eq_db_x10_4` INTEGER NOT NULL DEFAULT 0"
+
+    /** Three v8 tiles with non-zero EQ on the five old bands — the
+     *  «old bands preserved, new bands zero» check for [AppMigrations.V8_TO_V9]. */
+    private val threeTilesV8 = listOf(
+        TileV8Seed("t1", 0, "Alice", "blue", listOf(10, -20, 30, -40, 50), 100),
+        TileV8Seed("t2", 1, "Bob", "pink", listOf(-15, 25, -35, 45, -55), 101),
+        TileV8Seed("t3", 2, "Carol", "grey", listOf(0, 0, 0, 0, 0), 102),
+    )
+
+    private data class TileV8Seed(
+        val id: String, val position: Int, val name: String, val colorKey: String,
+        val eqDbX10: List<Int>, val updatedAt: Long,
+    )
+
     @Test
-    fun v7ToV8KeepsEveryFieldAndZeroesEq() {
+    fun v7ToV9KeepsEveryFieldAndZeroesEq() {
         val helper = openDb("ux12_v7.db", version = 7) { db ->
             db.execSQL("CREATE TABLE `tiles` ($tilesV7Columns, PRIMARY KEY(`id`))")
             db.execSQL(
@@ -71,9 +95,12 @@ class UX12MigrationJvmTest {
             insertTilesV7(db)
         }
         val db = helper.writableDatabase
+        // EQ2: the real upgrade path runs BOTH equalizer migrations — v7→v8
+        // adds bands 0–4, v8→v9 adds bands 5–6.
         AppMigrations.V7_TO_V8.migrate(db)
+        AppMigrations.V8_TO_V9.migrate(db)
 
-        // The five EQ columns exist.
+        // All seven EQ columns exist.
         val cols = mutableListOf<String>()
         db.query("PRAGMA table_info(`tiles`)").use { c ->
             while (c.moveToNext()) cols.add(c.getString(1))
@@ -89,11 +116,12 @@ class UX12MigrationJvmTest {
                 "`audio_display_name`, `audio_duration_ms`, `start_ms`, `end_ms`, " +
                 "`photo_scale`, `photo_offset_x`, `photo_offset_y`, `fade_in_ms`, " +
                 "`fade_out_ms`, `gain_db_x10`, `updated_at`, `eq_db_x10_0`, `eq_db_x10_1`, " +
-                "`eq_db_x10_2`, `eq_db_x10_3`, `eq_db_x10_4` FROM `tiles` ORDER BY `position`",
+                "`eq_db_x10_2`, `eq_db_x10_3`, `eq_db_x10_4`, `eq_db_x10_5`, `eq_db_x10_6` " +
+                "FROM `tiles` ORDER BY `position`",
         ).use { c ->
             while (c.moveToNext()) {
                 rows.add(
-                    Array(22) { i ->
+                    Array(24) { i ->
                         when (i) {
                             0, 2, 3 -> c.getString(i)
                             4, 5, 6 -> if (c.isNull(i)) null else c.getString(i)
@@ -130,6 +158,66 @@ class UX12MigrationJvmTest {
                     "tile ${seed.id} band $band must start at zero",
                     Tunables.eqDefaultDbX10.toLong(),
                     row[17 + band],
+                )
+            }
+        }
+
+        // The unique position index survived the ALTER TABLEs.
+        db.query(
+            "SELECT `sql` FROM `sqlite_master` WHERE `name` = 'index_tiles_position'",
+        ).use { c ->
+            assertTrue("unique position index lost", c.moveToFirst())
+        }
+        helper.close()
+    }
+
+    @Test
+    fun v8ToV9KeepsTheFiveOldBandsAndZeroesTheNew() {
+        val helper = openDb("ux12_v8.db", version = 8) { db ->
+            db.execSQL("CREATE TABLE `tiles` ($tilesV8Columns, PRIMARY KEY(`id`))")
+            db.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_tiles_position` " +
+                    "ON `tiles` (`position`)",
+            )
+            insertTilesV8(db)
+        }
+        val db = helper.writableDatabase
+        AppMigrations.V8_TO_V9.migrate(db)
+
+        val cols = mutableListOf<String>()
+        db.query("PRAGMA table_info(`tiles`)").use { c ->
+            while (c.moveToNext()) cols.add(c.getString(1))
+        }
+        for (band in 0 until Tunables.eqBandCount) {
+            assertTrue("eq_db_x10_$band missing after migration", cols.contains("eq_db_x10_$band"))
+        }
+
+        // The five old bands keep their values; the two new bands are zero.
+        val rows = mutableListOf<Array<Any?>>()
+        db.query(
+            "SELECT `id`, `eq_db_x10_0`, `eq_db_x10_1`, `eq_db_x10_2`, `eq_db_x10_3`, " +
+                "`eq_db_x10_4`, `eq_db_x10_5`, `eq_db_x10_6` FROM `tiles` ORDER BY `position`",
+        ).use { c ->
+            while (c.moveToNext()) {
+                rows.add(Array(8) { i -> if (i == 0) c.getString(i) else c.getLong(i) })
+            }
+        }
+        assertEquals(threeTilesV8.size, rows.size)
+        rows.forEachIndexed { rowIdx, row ->
+            val seed = threeTilesV8[rowIdx]
+            assertEquals(seed.id, row[0])
+            for (b in seed.eqDbX10.indices) {
+                assertEquals(
+                    "tile ${seed.id} band $b must keep its value",
+                    seed.eqDbX10[b].toLong(),
+                    row[1 + b],
+                )
+            }
+            for (b in seed.eqDbX10.size until Tunables.eqBandCount) {
+                assertEquals(
+                    "tile ${seed.id} band $b must start at zero",
+                    Tunables.eqDefaultDbX10.toLong(),
+                    row[1 + b],
                 )
             }
         }
@@ -180,6 +268,21 @@ class UX12MigrationJvmTest {
                     "${t.startMs ?: "NULL"}, ${t.endMs ?: "NULL"}, ${t.photoScale}, " +
                     "${t.photoOffsetX}, ${t.photoOffsetY}, ${t.fadeInMs}, ${t.fadeOutMs}, " +
                     "${t.gainDbX10}, ${t.updatedAt})",
+            )
+        }
+    }
+
+    private fun insertTilesV8(db: SupportSQLiteDatabase) {
+        for (t in threeTilesV8) {
+            db.execSQL(
+                "INSERT INTO `tiles` (`id`, `position`, `name`, `color_key`, `photo_scale`, " +
+                    "`photo_offset_x`, `photo_offset_y`, `fade_in_ms`, `fade_out_ms`, " +
+                    "`gain_db_x10`, `updated_at`, `eq_db_x10_0`, `eq_db_x10_1`, " +
+                    "`eq_db_x10_2`, `eq_db_x10_3`, `eq_db_x10_4`) " +
+                    "VALUES (${strLit(t.id)}, ${t.position}, ${strLit(t.name)}, " +
+                    "${strLit(t.colorKey)}, 1.0, 0.0, 0.0, 0, 0, 0, ${t.updatedAt}, " +
+                    "${t.eqDbX10[0]}, ${t.eqDbX10[1]}, ${t.eqDbX10[2]}, " +
+                    "${t.eqDbX10[3]}, ${t.eqDbX10[4]})",
             )
         }
     }

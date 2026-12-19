@@ -401,7 +401,7 @@ class UX10ImportJvmTest {
     fun v3RoundTripKeepsEq() {
         runBlocking {
             seed()
-            val eq = listOf(120, -60, 0, 45, -120)
+            val eq = listOf(120, -60, 0, 45, -120, 30, -15)
             tileRepository.upsertAll(
                 tileRepository.loadAll().map {
                     if (it.position == 0) it.copy(eqDbX10 = eq) else it
@@ -449,9 +449,12 @@ class UX10ImportJvmTest {
                     .put("track", JSONObject.NULL)
                 if (pos == 0) {
                     // Task §3: 200 → 120; −200 → −120; the middle survives.
+                    // EQ2: seven values — an array of a different length is
+                    // ignored entirely (see the mismatch test below).
                     o.put(
                         "eq_db_x10",
-                        JSONArray().put(200).put(-200).put(500).put(0).put(-500),
+                        JSONArray().put(200).put(-200).put(500).put(0).put(-500)
+                            .put(120).put(-120),
                     )
                 }
                 tilesArray.put(o)
@@ -469,7 +472,50 @@ class UX10ImportJvmTest {
             val rows = ppadBackup.importFromStream(FileInputStream(file))
             assertEquals(Tunables.totalTiles, rows)
             val t0 = tileRepository.loadAll().first { it.position == 0 }
-            assertEquals(listOf(120, -120, 120, 0, -120), t0.eqDbX10)
+            assertEquals(listOf(120, -120, 120, 0, -120, 120, -120), t0.eqDbX10)
+        }
+    }
+
+    @Test
+    fun fiveBandEqDocumentImportsWithFlatEq() {
+        // EQ2 (owner request): a five-band UX12 document's eq_db_x10 array
+        // length differs from the current seven — the old settings are
+        // ignored and every band imports at the zero default.
+        runBlocking {
+            seed()
+            val tilesArray = JSONArray()
+            for (pos in 0 until Tunables.totalTiles) {
+                val o = JSONObject()
+                    .put("position", pos)
+                    .put("name", "T$pos")
+                    .put("photo", JSONObject.NULL)
+                    .put("track", JSONObject.NULL)
+                if (pos == 0) {
+                    o.put(
+                        "eq_db_x10",
+                        JSONArray().put(120).put(-60).put(0).put(45).put(-120),
+                    )
+                }
+                tilesArray.put(o)
+            }
+            val doc = JSONObject()
+                .put("format", "partypad")
+                .put("format_version", 3)
+                .put("app_version", "test-eq2")
+                .put("created_utc", "")
+                .put("settings", JSONObject())
+                .put("tiles", tilesArray)
+            val file = File(File(ctx.filesDir, "export").apply { mkdirs() }, "eq2-mismatch.ppad")
+            PpadArchive.build(FileOutputStream(file), doc.toString(), emptyList())
+
+            val rows = ppadBackup.importFromStream(FileInputStream(file))
+            assertEquals(Tunables.totalTiles, rows)
+            val t0 = tileRepository.loadAll().first { it.position == 0 }
+            assertEquals(
+                "a mismatched-length eq array must import flat",
+                List(Tunables.eqBandCount) { Tunables.eqDefaultDbX10 },
+                t0.eqDbX10,
+            )
         }
     }
 
@@ -501,9 +547,11 @@ class UX10ImportJvmTest {
                     .put("fade_out_ms", 1500)
                     .put("gain_db_x10", 25)
                 if (pos == 0) {
+                    // EQ2: seven values — a five-value array would be ignored.
                     o.put(
                         "eq_db_x10",
-                        JSONArray().put(30).put(-45).put(0).put(60).put(-15),
+                        JSONArray().put(30).put(-45).put(0).put(60).put(-15)
+                            .put(10).put(-10),
                     )
                 }
                 tilesArray.put(o)
@@ -532,7 +580,7 @@ class UX10ImportJvmTest {
             val t0 = after.first { it.position == 0 }
             assertEquals("T0", t0.name)
             assertEquals(TileColor.PINK, t0.color)
-            assertEquals(listOf(30, -45, 0, 60, -15), t0.eqDbX10)
+            assertEquals(listOf(30, -45, 0, 60, -15, 10, -10), t0.eqDbX10)
             assertEquals(300, t0.fadeInMs)
             assertEquals(TileColor.BLUE, after.first { it.position == 1 }.color)
             assertEquals(TileColor.GREY, after.first { it.position == 27 }.color)

@@ -62,12 +62,15 @@ object Tunables {
     // to 0 dB inside it, one haptic tick fires on entering the zone.
     const val gainZeroZoneDbX10 = 5
 
-    // --- UX12 §2: the five-band parametric equalizer ------------------------
-    // Band corner frequencies in Hz (task UX12 §2): 60 low-shelf, 230/910/4000
-    // peaking (Q = 0.9), 14000 high-shelf. The order is the band index order
-    // everywhere: Room columns, `.ppad` `eq_db_x10`, the editor sliders.
-    const val eqBandCount = 5
-    val eqBandFreqsHz = intArrayOf(60, 230, 910, 4000, 14000)
+    // --- UX12 §2: the parametric equalizer — EQ2: seven bands ---------------
+    // Band corner frequencies in Hz: 60 low-shelf, 150/400/1000/2500/6300
+    // peaking (Q = 0.9), 14000 high-shelf — log-spaced between the shelves.
+    // The order is the band index order everywhere: Room columns, `.ppad`
+    // `eq_db_x10`, the editor sliders. EQ2: a `.ppad` whose `eq_db_x10`
+    // array length differs from eqBandCount imports with the flat default —
+    // the old five-band settings are ignored, not half-mapped.
+    const val eqBandCount = 7
+    val eqBandFreqsHz = intArrayOf(60, 150, 400, 1000, 2500, 6300, 14000)
 
     /** UX12 §2: peaking-band Q (the task's 0,9); the shelves use slope S = 1. */
     const val eqPeakingQ = 0.9

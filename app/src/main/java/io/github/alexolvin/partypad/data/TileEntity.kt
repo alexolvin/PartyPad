@@ -31,13 +31,16 @@ data class TileEntity(
     @ColumnInfo(name = "fade_in_ms") val fadeInMs: Int,
     @ColumnInfo(name = "fade_out_ms") val fadeOutMs: Int,
     @ColumnInfo(name = "gain_db_x10") val gainDbX10: Int,
-    // UX12 §2: the per-tile five-band equalizer — one column per band in
-    // tenths of dB (band order = [io.github.alexolvin.partypad.config.Tunables.eqBandFreqsHz]);
-    // the v7→v8 migration adds them with 0 (silence) as the default.
+    // UX12 §2 / EQ2: the per-tile seven-band equalizer — one column per band
+    // in tenths of dB (band order = [io.github.alexolvin.partypad.config.Tunables.eqBandFreqsHz]);
+    // the v7→v8 migration adds bands 0–4 and the v8→v9 migration adds bands
+    // 5–6, each with 0 (silence) as the default.
     @ColumnInfo(name = "eq_db_x10_0") val eqBand0DbX10: Int,
     @ColumnInfo(name = "eq_db_x10_1") val eqBand1DbX10: Int,
     @ColumnInfo(name = "eq_db_x10_2") val eqBand2DbX10: Int,
     @ColumnInfo(name = "eq_db_x10_3") val eqBand3DbX10: Int,
     @ColumnInfo(name = "eq_db_x10_4") val eqBand4DbX10: Int,
+    @ColumnInfo(name = "eq_db_x10_5") val eqBand5DbX10: Int,
+    @ColumnInfo(name = "eq_db_x10_6") val eqBand6DbX10: Int,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )

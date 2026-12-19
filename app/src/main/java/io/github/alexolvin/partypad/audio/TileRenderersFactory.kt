@@ -7,8 +7,8 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 
 /**
  * Release renderers factory (UX3 §1.3): ExoPlayer's default renderer set plus
- * two audio processors in the task's order — [TileEqProcessor] (UX12 §2: the
- * five-band equalizer, EQ first) then [TileGainProcessor] (UX7 §4: the gain
+ * two audio processors in the task's order — [TileEqProcessor] (UX12 §2 /
+ * EQ2: the seven-band equalizer, EQ first) then [TileGainProcessor] (UX7 §4: the gain
  * trim; at 0 dB it copies the PCM byte-identically instead of bypassing, so
  * the gain can change live mid-play — UX7 §4.6). Both are live-retargetable
  * ([LiveGainSink] / [LiveEqSink], UX12 §2 «тем же путём, что громкость»).

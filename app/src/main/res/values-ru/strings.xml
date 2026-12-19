@@ -65,6 +65,7 @@
     <string name="settings_backup_error_not_found">Файл не найден — он мог быть перемещён или удалён</string>
     <string name="settings_backup_error_no_space">Недостаточно места для записи файла</string>
     <string name="settings_backup_error_io">Не удалось прочитать или записать файлы</string>
+    <string name="settings_backup_grant_access">Выдать доступ ко всем файлам</string>
 
     <!-- Tile badges (3.2) -->
     <string name="no_track">нет трека</string>

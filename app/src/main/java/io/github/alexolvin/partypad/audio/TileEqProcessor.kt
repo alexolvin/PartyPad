@@ -11,7 +11,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * UX12 §2: the per-tile five-band parametric equalizer — the EQ sibling of
+ * UX12 §2 / EQ2: the per-tile seven-band parametric equalizer — the EQ sibling of
  * [TileGainProcessor], installed BEFORE it in the sink chain (task: «порядок:
  * эквалайзер → громкость»), so the debug tee captures the equalised signal and
  * the volume stage remains the chain's final saturation point.
