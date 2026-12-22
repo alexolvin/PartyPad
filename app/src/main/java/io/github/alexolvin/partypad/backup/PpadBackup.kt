@@ -453,7 +453,7 @@ class PpadBackup(
         gainDbX10 = gainDbX10.coerceIn(Tunables.gainMinDbX10, Tunables.gainMaxDbX10),
         // UX12 §2: the parse-time clamp already ran in toManifest; this is the
         // belt-and-braces next to the gain clamp for programmatically built
-        // manifests (200 → 120).
+        // manifests (999 → 200).
         eqDbX10 = eqDbX10.map { it.coerceIn(Tunables.eqMinDbX10, Tunables.eqMaxDbX10) },
         updatedAt = System.currentTimeMillis(),
     )

@@ -174,7 +174,7 @@ fun JSONObject.toManifest(): PpadManifest {
             // imports as zero bands; EQ2: a document whose array length
             // differs from the current band count (the five-band UX12 files)
             // is ignored too — flat zero bands, not a half-mapped mix. Values
-            // outside the ±12 dB range (a hand-edited document) are clamped,
+            // outside the ±20 dB range (a hand-edited document) are clamped,
             // the same clamp the editor and the Room read path apply.
             eqDbX10 = o.optJSONArray("eq_db_x10")
                 ?.takeIf { it.length() == Tunables.eqBandCount }

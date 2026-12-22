@@ -709,7 +709,7 @@ class PlaybackEngine(
         // UX7 §4: clamp the stored gain into the −5…+10 dB range (belt-and-
         // braces next to the read-time clamp in TileMappers); UX7 §4.6: capture
         // the factory's gain sink so the editor can retarget it mid-play.
-        // UX12 §2: the EQ bands are clamped into the ±12 dB range the same way
+        // UX12 §2: the EQ bands are clamped into the ±20 dB range the same way
         // and travel to the EQ processor BEFORE the gain in the chain; the EQ
         // sink is captured next to the gain sink from the same hook.
         val player = PlayerFactory.create(

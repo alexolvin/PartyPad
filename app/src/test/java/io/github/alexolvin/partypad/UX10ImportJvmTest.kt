@@ -448,7 +448,8 @@ class UX10ImportJvmTest {
                     .put("photo", JSONObject.NULL)
                     .put("track", JSONObject.NULL)
                 if (pos == 0) {
-                    // Task §3: 200 → 120; −200 → −120; the middle survives.
+                    // Task §3 clamp; EQ3: the range is ±200 tenths — 500 → 200,
+                    // −500 → −200, values inside the range survive as-is.
                     // EQ2: seven values — an array of a different length is
                     // ignored entirely (see the mismatch test below).
                     o.put(
@@ -472,7 +473,7 @@ class UX10ImportJvmTest {
             val rows = ppadBackup.importFromStream(FileInputStream(file))
             assertEquals(Tunables.totalTiles, rows)
             val t0 = tileRepository.loadAll().first { it.position == 0 }
-            assertEquals(listOf(120, -120, 120, 0, -120, 120, -120), t0.eqDbX10)
+            assertEquals(listOf(200, -200, 200, 0, -200, 120, -120), t0.eqDbX10)
         }
     }
 

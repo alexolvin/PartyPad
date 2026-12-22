@@ -25,7 +25,7 @@ fun TileEntity.toDomain(): Tile = Tile(
     // clamped on read — the domain never sees an out-of-range gain.
     gainDbX10 = gainDbX10.coerceIn(Tunables.gainMinDbX10, Tunables.gainMaxDbX10),
     // UX12 §2: same read-time clamp as the gain — a hand-edited row outside
-    // −12…+12 dB never reaches the domain (and the audio layer).
+    // −20…+20 dB never reaches the domain (and the audio layer).
     eqDbX10 = listOf(
         eqBand0DbX10.coerceIn(Tunables.eqMinDbX10, Tunables.eqMaxDbX10),
         eqBand1DbX10.coerceIn(Tunables.eqMinDbX10, Tunables.eqMaxDbX10),

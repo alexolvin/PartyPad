@@ -5,6 +5,25 @@ All notable changes to this project are documented in this file.
 Versions follow the project scheme `<year>.<major>.<minor>.<patch>` (Tesla-style),
 not strict SemVer. The scheme is described in the project's contribution docs.
 
+## [2026.1.10] - 2026-12-22
+
+Owner request after 2026.1.9 («увеличь диапазон регулирования полос с +/-12 дб
+до +/-20 дб»): the tile equalizer band range grows from ±12 dB to ±20 dB.
+
+### Changed
+
+- `EQ3`: the per-band EQ range is now −200…+200 tenths of dB (= −20…+20 dB)
+  instead of ±120. The editor sliders, the `.ppad` import/export clamps and
+  the database clamps all derive from the one `Tunables` constant pair, so
+  nothing else moves; the 0.5 dB step, the zero-zone snap and the double-tap
+  EQ reset are unchanged.
+- The equalizer scale column labels («+20 / 0 / −20») are computed from the
+  same constants instead of literals — the scale can no longer disagree with
+  the slider range.
+- The `.ppad` backup format and the Room schema are unchanged: band values
+  are plain integers inside the range, so old ±12 dB documents import as
+  they are and no migration runs.
+
 ## [2026.1.9] - 2026-12-19
 
 Fix-and-feature release after 2026.1.8: the `.ppad` import from the SD card on

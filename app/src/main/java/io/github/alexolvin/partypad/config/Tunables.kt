@@ -81,9 +81,9 @@ object Tunables {
      */
     const val eqShelfSlope = 1.0
 
-    /** UX12 §2: per-band range −120…+120 tenths of dB (= −12…+12 dB), step 0.5 dB. */
-    const val eqMinDbX10 = -120
-    const val eqMaxDbX10 = 120
+    /** UX12 §2: per-band range −200…+200 tenths of dB (= −20…+20 dB), step 0.5 dB. */
+    const val eqMinDbX10 = -200
+    const val eqMaxDbX10 = 200
     const val eqStepDbX10 = 5
     const val eqDefaultDbX10 = 0
 

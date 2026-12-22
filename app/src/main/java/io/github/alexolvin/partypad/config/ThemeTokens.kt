@@ -711,11 +711,11 @@ object ThemeTokens {
     val editorEqTrackCornerDp = 2.dp
     /** Gap between the five EQ slider columns. */
     val editorEqBandGapDp = 8.dp
-    /** Gap between the scale column (+12 / 0 / −12) and the first slider. */
+    /** Gap between the scale column (+20 / 0 / −20) and the first slider. */
     val editorEqScaleGapDp = 8.dp
     /** Gap between the track bottom and the frequency label. */
     val editorEqLabelGapDp = 4.dp
-    /** Width reserved for the scale column (+12 / 0 / −12 texts). */
+    /** Width reserved for the scale column (+20 / 0 / −20 texts). */
     val editorEqScaleWidthDp = 32.dp
 
     /**

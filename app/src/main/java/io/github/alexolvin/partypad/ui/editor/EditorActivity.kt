@@ -644,7 +644,7 @@ class EditorActivity : ComponentActivity() {
         )
     }
 
-    /** UX12 §2: one EQ band moved — clamp to ±12 dB, persist the group and
+    /** UX12 §2: one EQ band moved — clamp to ±20 dB, persist the group and
      *  retarget the live processor through the same path as the volume
      *  (UX8 [io.github.alexolvin.partypad.audio.LiveEqSink]). */
     private fun onEqChange(band: Int, dbX10: Int) {

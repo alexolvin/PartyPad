@@ -1302,12 +1302,12 @@ private fun eqFreqLabel(hz: Int): String =
 
 /**
  * UX12 §2 / EQ2: the seven-band parametric equalizer — the scale column
- * (+12 / 0 / −12) at the left, the vertical sliders at the right, the
+ * (+20 / 0 / −20) at the left, the vertical sliders at the right, the
  * frequency labels under the tracks. Each slider: a thin rounded track, the accent fill
  * from the track bottom up to the thumb, and a ROUND thumb whose diameter is
  * the height of the frequency-label row (measured at composition with the same
  * style the labels render with; the UX12 report carries the dp value). Every
- * change goes through [onEqChange] — the activity clamps to ±12 dB, persists
+ * change goes through [onEqChange] — the activity clamps to ±20 dB, persists
  * the EQ group and retargets the live processor (the UX8 path). EDT1 §2: a
  * double tap anywhere on the panel runs [onEqReset] — every band back to 0 dB
  * through the same path; the processor stays in the chain (flat bands copy the
@@ -1324,6 +1324,8 @@ private fun EqPanel(
     // The reset callback must not freeze the first composition's lambda.
     val onEqResetState = rememberUpdatedState(onEqReset)
     val freqLabels = Tunables.eqBandFreqsHz.map(::eqFreqLabel)
+    // EQ3: the scale column labels follow the Tunables range (±20 dB now).
+    val scaleMaxDb = Tunables.eqMaxDbX10 / Tunables.eqDbX10PerDb
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // The thumb diameter = the frequency-label row height (task §2: «движок
@@ -1348,7 +1350,7 @@ private fun EqPanel(
             },
         verticalAlignment = Alignment.Top,
     ) {
-        // The scale: +12 at the track top, 0 at its middle, −12 at its bottom.
+        // The scale: +max at the track top, 0 at its middle, −max at its bottom.
         Column(
             modifier = Modifier
                 .width(ThemeTokens.editorEqScaleWidthDp)
@@ -1357,7 +1359,7 @@ private fun EqPanel(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "+12",
+                text = "+$scaleMaxDb",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = labelStyle,
                 maxLines = 1,
@@ -1369,7 +1371,7 @@ private fun EqPanel(
                 maxLines = 1,
             )
             Text(
-                text = "${MINUS_SIGN}12",
+                text = "${MINUS_SIGN}$scaleMaxDb",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = labelStyle,
                 maxLines = 1,
@@ -1397,7 +1399,7 @@ private fun EqPanel(
 /**
  * UX12 §2: one EQ band — the thin vertical track with the accent fill from its
  * bottom up to the round thumb. A tap or drag anywhere on the column maps the
- * finger y to the value (top = +12 dB, bottom = −12 dB), snapped to the 0.5 dB
+ * finger y to the value (top = +20 dB, bottom = −20 dB), snapped to the 0.5 dB
  * step grid; inside ±0.5 dB the value snaps to 0 with ONE haptic tick on
  * ENTERING the zone — the volume regulator's rule ([GainSnap], UX7 §3) applied
  * per band (the zone state is per slider instance).
@@ -1467,7 +1469,7 @@ private fun EqBandSlider(
                 val t = ((currentValue - Tunables.eqMinDbX10) / span).coerceIn(0f, 1f)
                 val thumbR = thumbDp.toPx() * HALF_F
                 // The thumb centre stays inside the canvas, so the round thumb
-                // is never half-cut at the ±12 dB extremes.
+                // is never half-cut at the ±20 dB extremes.
                 val thumbCy = (size.height - t * size.height).coerceIn(
                     thumbR, size.height - thumbR,
                 )
