@@ -12,19 +12,20 @@
          URIs deny the read probes on Samsung. -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
 
-    <!-- REL3 (2026-12-17): all-files access is back. On One UI (Android 13)
-         com.android.externalstorage has no MANAGE of its own (DS2 §1), so it
-         denies document-URI reads on both volumes, and without our all-files
-         view the MediaStore rows of other owners stay invisible — a `.ppad`
-         on the SD card or in another owner's folder was unopenable by the
-         import chain (owner's S20+, release 2026.1.8). The special permission
-         is granted by the owner in the system settings; the retry button in
-         SettingsScreen leads there and the import repeats on resume.
-         READ_EXTERNAL_STORAGE stays with maxSdk 32: on API 29–32 it is the
-         only media read, and from 33 up it is not requested at all.
+    <!-- REL4 (2026-12-23): all-files access stays — owner's decision
+         «Оставить MANAGE + обоснование Play» (written consent for the G3
+         hard-ban exception, REL4_REPORT §1.9). §1 proved on the owner's One UI
+         phones: the documents provider opens a file only through its
+         MediaStore row and denies a row owned by another package, so without
+         the wide right a foreign `.ppad` never opens — on the owner's second
+         phone every real `.ppad` on the SD card is one (row owner =
+         TotalCommander), while PartyPad's own SAF exports always do. The
+         `.ppad` is a user backup copy restored from any folder including the
+         SD card — the backup-tool allowed case for the right.
          ScopedStorage lint: Play allows MANAGE_EXTERNAL_STORAGE for file
          managers and backup restore — reading the owner's .ppad from the SD
-         card is that use case; the toggle is offered on demand. -->
+         card is that use case; the toggle is offered on demand.
+         READ_EXTERNAL_STORAGE stays with maxSdk 32. -->
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />

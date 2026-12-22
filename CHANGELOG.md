@@ -5,6 +5,44 @@ All notable changes to this project are documented in this file.
 Versions follow the project scheme `<year>.<major>.<minor>.<patch>` (Tesla-style),
 not strict SemVer. The scheme is described in the project's contribution docs.
 
+## [2026.1.11] - 2026-12-23
+
+Release after 2026.1.10: Play Console rejected that release for the
+undeclared file-access permission `MANAGE_EXTERNAL_STORAGE`; the REL4
+diagnosis (ten runs on the owner's two phones) proved the permission is
+load-bearing on One UI, and the owner's written decision keeps it with a
+Play justification.
+
+### Changed
+
+- The `.ppad` import chain logs which provider answered the file picker
+  and the exact open result of the picked uri (success included), and
+  gained a last-resort step: opening the MediaStore row named by the
+  provider's own denial message — it helps on providers that do not gate
+  the open by visibility. On the owner's phones the behaviour is
+  unchanged: that row open denies there, and the import goes through the
+  direct-path step as in 2026.1.10.
+- Gate G3: `MANAGE_EXTERNAL_STORAGE` left the hard ban — the owner's
+  written consent 2026-12-23 «Оставить MANAGE + обоснование Play» is
+  quoted in the gate, in both allowlists and in the commit; the ban now
+  covers `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` and `QUERY_ALL_PACKAGES`
+  only. The G3 self-test grew to 6 cases (all pass).
+
+### Kept
+
+- `MANAGE_EXTERNAL_STORAGE` stays in the manifest. The REL4 diagnosis
+  proved that without the wide right a foreign `.ppad` never opens on
+  One UI: the documents provider opens a file only through its
+  MediaStore row and denies a row owned by another package — on the
+  owner's SD card every real `.ppad`, including old PartyPad exports,
+  has its row owned by the file manager that placed it there. The
+  `.ppad` is a user backup copy restored from any folder, including the
+  SD card — the backup-tool allowed case for the right (the Play
+  justification text is in `.handoff/release-notes-2026.1.11.md`).
+- Everything from 2026.1.10: the ±20 dB seven-band equalizer, the
+  SD-card import flow, the «Grant all-files access» button with
+  auto-retry, all 11 locales.
+
 ## [2026.1.10] - 2026-12-22
 
 Owner request after 2026.1.9 («увеличь диапазон регулирования полос с +/-12 дб

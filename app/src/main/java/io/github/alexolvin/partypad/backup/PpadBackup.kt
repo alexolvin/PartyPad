@@ -274,10 +274,15 @@ class PpadBackup(
      * the external-storage provider itself (the same document id, opened by
      * `com.android.externalstorage` without the MediaStore hop that denied
      * the first provider), then its MediaStore Files row (the DS2 §1 trick,
-     * extended to non-audio documents). The FIRST failure is the one
-     * reported: it is the cause the user sees, mapped by [kindOf].
+     * extended to non-audio documents), and last the MediaStore row named
+     * by the provider's own denial message (REL4 E5(B)). The FIRST failure
+     * is the one reported: it is the cause the user sees, mapped by
+     * [kindOf].
      */
     private fun openImportStream(uri: Uri): InputStream {
+        // REL4 §1: the picked uri and its authority in logcat — the diagnosis
+        // names the provider the picker answered with, per import.
+        Log.i(TAG, "openImportStream: uri=$uri authority=${uri.authority}")
         if (uri.scheme == "file") {
             val path = uri.path
             if (path == null) throw PpadException(PpadErrorKind.NOT_FOUND)
@@ -295,7 +300,12 @@ class PpadBackup(
         }
         try {
             val stream = context.contentResolver.openInputStream(uri)
-            if (stream != null) return stream
+            if (stream != null) {
+                // REL4 §1.5: the resolver open of the picker's own uri — the
+                // verbatim result of the first chain step, success included.
+                Log.i(TAG, "importFrom: opened via resolver grant, uri=$uri")
+                return stream
+            }
             remember(PpadException(PpadErrorKind.IO_FAILED))
             Log.e(TAG, "importFrom: openInputStream returned null, uri=$uri")
         } catch (t: Throwable) {
@@ -352,6 +362,31 @@ class PpadBackup(
                     remember(t)
                     Log.e(TAG, "importFrom: MediaStore row open failed, uri=$mediaUri", t)
                 }
+            }
+        }
+        // REL4 E5(B): the provider's denial names the exact MediaStore row it
+        // failed on («… has no access to content://media/…»). Open that row
+        // directly — the media provider reads the file with its own access,
+        // and the row uri is volume-agnostic (an SD row arrives the same
+        // way). A plain insert cannot adopt a foreign file: R+ dedups by
+        // name and points the new row at a «name (1).ext» sibling that is
+        // never created (E5 run 7 → ENOENT), so the denial message is the
+        // only carrier of the foreign row's id.
+        val denialMsg = first?.message
+        val rowStart = if (denialMsg != null) denialMsg.indexOf("content://media/") else -1
+        if (denialMsg != null && rowStart >= 0) {
+            val rowUri = denialMsg.substring(rowStart).takeWhile { it.isLetterOrDigit() || it in "/._:%-" }
+            try {
+                val stream = context.contentResolver.openInputStream(Uri.parse(rowUri))
+                if (stream != null) {
+                    Log.i(TAG, "importFrom: opened via MediaStore row from denial message, uri=$rowUri")
+                    return stream
+                }
+                remember(PpadException(PpadErrorKind.IO_FAILED))
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                remember(t)
+                Log.e(TAG, "importFrom: denial-message row open failed, uri=$rowUri", t)
             }
         }
         val failure = first ?: PpadException(PpadErrorKind.IO_FAILED)
