@@ -28,12 +28,12 @@ android {
         minSdk = 29
         targetSdk = 36
         // Version scheme (Tesla-style): <year>.<major>.<minor>.<patch (if any)>.
-        // First release 2026: 2026.1.0; second release 2026.1.1; UX11 import-open fix: 2026.1.2; EQ1 import note: 2026.1.3; CROP1 crop-screen fix: 2026.1.4; SIZE1 size + PGN1–3 pages + PLAY1 pause + EDT1 regulators/EQ reset: 2026.1.5; BG2 disk backgrounds + custom color picker: 2026.1.6; DEL1 delete-tile button: 2026.1.7; REL2 no-manage-storage + privacy URL: 2026.1.8; REL3 SD import on One UI (MANAGE back) + EQ2 seven-band equalizer: 2026.1.9; EQ3 EQ band range ±20 dB: 2026.1.10; REL4 MANAGE back (owner decision «Оставить MANAGE + обоснование Play») + import diagnostics: 2026.1.11.
+        // First release 2026: 2026.1.0; second release 2026.1.1; UX11 import-open fix: 2026.1.2; EQ1 import note: 2026.1.3; CROP1 crop-screen fix: 2026.1.4; SIZE1 size + PGN1–3 pages + PLAY1 pause + EDT1 regulators/EQ reset: 2026.1.5; BG2 disk backgrounds + custom color picker: 2026.1.6; DEL1 delete-tile button: 2026.1.7; REL2 no-manage-storage + privacy URL: 2026.1.8; REL3 SD import on One UI (MANAGE back) + EQ2 seven-band equalizer: 2026.1.9; EQ3 EQ band range ±20 dB: 2026.1.10; REL4 MANAGE back (owner decision, quoted in the gate; REL5 found the quote unreliable) + import diagnostics: 2026.1.11; REL5 MANAGE out, «Открыть в PartyPad» (VIEW/SEND .ppad → existing import): 2026.1.12.
         // versionCode = year*10000 + major*100 + minor (major < 100,
         // minor < 100; minor resets each year per GITHUB_PUBLICATION_STANDARD).
         // The formula covers 3-part versions only; a 4th component (patch) has
         // no slot yet — the build fails instead of silently colliding.
-        val ppVersionName = "2026.1.11"
+        val ppVersionName = "2026.1.12"
         val ppVersionParts = ppVersionName.split(".").map { it.toInt() }
         require(ppVersionParts.size == 3) {
             "versionCode formula supports <year>.<major>.<minor> only; got $ppVersionName"

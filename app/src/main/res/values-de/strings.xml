@@ -50,11 +50,10 @@
     <string name="settings_backup_error_invalid">Diese Datei ist keine PartyPad-Sicherung</string>
     <string name="settings_backup_error_newer">Datei wurde von einer neueren Version von PartyPad erstellt</string>
     <string name="settings_backup_error_too_large">Archiv ist zu groß</string>
-    <string name="settings_backup_error_no_access">Keine Zugriffsberechtigung auf die Datei — wählen Sie sie erneut aus</string>
+    <string name="settings_backup_error_no_access">Kein Zugriff auf die Datei — sie wurde von einer anderen App erstellt. Öffnen Sie sie über „Teilen → PartyPad“ oder „Öffnen mit → PartyPad“.</string>
     <string name="settings_backup_error_not_found">Datei nicht gefunden — sie wurde möglicherweise verschoben oder gelöscht</string>
     <string name="settings_backup_error_no_space">Nicht genug Speicherplatz zum Schreiben der Datei</string>
     <string name="settings_backup_error_io">Dateien konnten nicht gelesen oder geschrieben werden</string>
-    <string name="settings_backup_grant_access">Zugriff auf alle Dateien gewähren</string>
     <string name="no_track">kein Track</string>
     <string name="unavailable">nicht verfügbar</string>
     <string name="track_unavailable_toast">Track nicht verfügbar — Editor öffnen</string>

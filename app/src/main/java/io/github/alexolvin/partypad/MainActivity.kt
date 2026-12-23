@@ -1,6 +1,7 @@
 package io.github.alexolvin.partypad
 
 import android.app.Activity
+import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
@@ -88,6 +89,12 @@ class MainActivity : ComponentActivity() {
     // change (U1-3 «палитра соответствует режиму» without restart).
     private val configTick = mutableStateOf(0)
 
+    // REL5 §3: a .ppad opened/sent from a file manager («Открыть в PartyPad» /
+    // «Поделиться → PartyPad») — the uri goes into the SAME import of the
+    // settings screen (the «Заменить» dialog, the same atomicity); the sender's
+    // read grant rides on the intent, so no all-files right is needed.
+    private val incomingPpadUri = mutableStateOf<Uri?>(null)
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         configTick.value++
@@ -102,6 +109,9 @@ class MainActivity : ComponentActivity() {
         controller.hide(WindowInsetsCompat.Type.systemBars())
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+
+        // REL5 §3: capture the incoming .ppad uri before anything composes.
+        incomingPpadUri.value = incomingPpadFrom(intent)
 
         val container = (application as PartyPadApplication).container
         val engine = container.playbackEngine
@@ -122,6 +132,8 @@ class MainActivity : ComponentActivity() {
                     container = container,
                     orientationSource = container.orientationSource,
                     unavailableIds = unavailableIds,
+                    incomingPpadUri = incomingPpadUri,
+                    onIncomingPpadConsumed = { incomingPpadUri.value = null },
                     onTilesLoaded = ::checkAvailability,
                     onTileTap = ::onTileTap,
                     onTileLongTap = ::onTileLongTap,
@@ -147,6 +159,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * REL5 §3: the .ppad uri of an incoming VIEW / SEND intent, or null when
+     * the intent carries no document (the launcher case). ACTION_SEND reads
+     * EXTRA_STREAM; both actions arrive with FLAG_GRANT_READ_URI_PERMISSION
+     * from the sender, so [PpadBackup.openImportStream] can open it through
+     * the content resolver alone.
+     */
+    private fun incomingPpadFrom(intent: Intent?): Uri? = when (intent?.action) {
+        Intent.ACTION_VIEW -> intent.data
+        Intent.ACTION_SEND -> intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        else -> null
     }
 
     override fun onStart() {
@@ -339,6 +364,10 @@ private fun MainContent(
     container: AppContainer,
     orientationSource: OrientationSource,
     unavailableIds: State<Set<String>>,
+    // REL5 §3: an opened/sent .ppad uri — it opens the settings screen with
+    // the import already running (the «Заменить» dialog of the existing flow).
+    incomingPpadUri: State<Uri?>,
+    onIncomingPpadConsumed: () -> Unit,
     onTilesLoaded: (List<Tile>) -> Unit,
     onTileTap: (Tile) -> Unit,
     onTileLongTap: (Tile) -> Unit,
@@ -372,10 +401,20 @@ private fun MainContent(
     // Settings is a conditional composable (not a nav destination); without this the hardware
     // back key finishes the Activity and leaves the app (T-P4-4 fade-stepper flow relies on it).
     BackHandler(enabled = showSettings) { showSettings = false }
+    // REL5 §3: the incoming .ppad opens the settings screen on the first frame
+    // and hands its uri to the import dialog; the parent clears the state.
+    val incomingPpad = incomingPpadUri.value
+    LaunchedEffect(incomingPpad) {
+        if (incomingPpad != null) {
+            showSettings = true
+            onIncomingPpadConsumed()
+        }
+    }
     if (showSettings) {
         SettingsScreen(
             container = container,
             bgColor = bgColorTag,
+            initialImportUri = incomingPpad,
             onBack = { showSettings = false },
         )
     } else {

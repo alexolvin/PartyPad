@@ -58,11 +58,10 @@
     <string name="settings_backup_error_invalid">This file is not a PartyPad backup</string>
     <string name="settings_backup_error_newer">File was created by a newer version of PartyPad</string>
     <string name="settings_backup_error_too_large">Archive is too large</string>
-    <string name="settings_backup_error_no_access">No access to the file — pick it again to refresh the permission</string>
+    <string name="settings_backup_error_no_access">No access to the file — it was created by another app. Open it via \"Share → PartyPad\" or \"Open with → PartyPad\".</string>
     <string name="settings_backup_error_not_found">File not found — it may have been moved or deleted</string>
     <string name="settings_backup_error_no_space">Not enough space to write the file</string>
     <string name="settings_backup_error_io">Failed to read or write files</string>
-    <string name="settings_backup_grant_access">Grant access to all files</string>
 
     <!-- Tile badges (3.2) -->
     <string name="no_track">No track</string>

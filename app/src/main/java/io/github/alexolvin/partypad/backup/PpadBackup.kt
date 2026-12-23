@@ -2,7 +2,6 @@ package io.github.alexolvin.partypad.backup
 
 import android.content.Context
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.util.Log
 import io.github.alexolvin.partypad.BuildConfig
 import io.github.alexolvin.partypad.config.AppBackground
@@ -13,8 +12,6 @@ import io.github.alexolvin.partypad.domain.GridPaging
 import io.github.alexolvin.partypad.domain.PhotoTransform
 import io.github.alexolvin.partypad.domain.Tile
 import io.github.alexolvin.partypad.domain.TileColor
-import io.github.alexolvin.partypad.media.MediaStoreResolver
-import io.github.alexolvin.partypad.media.SafUris
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -254,30 +251,27 @@ class PpadBackup(
         }
     }
 
-    /** Imports the document [uri] (an ACTION_OPEN_DOCUMENT target); returns the
-     *  number of tile rows replaced. Throws [PpadException] on any rejection. */
+    /** Imports the document [uri] (a picker target or a «Открыть в PartyPad» /
+     *  «Поделиться → PartyPad» uri); returns the number of tile rows replaced.
+     *  Throws [PpadException] on any rejection. */
     suspend fun importFrom(uri: Uri): Int = withContext(Dispatchers.IO) {
         // UX10: SAF can throw raw (SecurityException once a grant expires,
         // FileNotFoundException); the UI renders only PpadException, so a raw
         // throw here escaped the catch and crashed the app.
-        // UX11 §4: a provider can also deny ITS OWN hop (the Downloads provider
-        // on One UI refuses its MediaStore delegation), so the open has
-        // fallbacks of its own before the failure is reported.
         val input = openImportStream(uri)
         input.use { importFromStream(it) }
     }
 
     /**
-     * UX11 §4: opens [uri] for import — the resolver first (the SAF grant),
-     * then, when the provider denies the open, the file's own path (a
-     * Downloads `raw:` or an external-storage `primary:` document id), then
-     * the external-storage provider itself (the same document id, opened by
-     * `com.android.externalstorage` without the MediaStore hop that denied
-     * the first provider), then its MediaStore Files row (the DS2 §1 trick,
-     * extended to non-audio documents), and last the MediaStore row named
-     * by the provider's own denial message (REL4 E5(B)). The FIRST failure
-     * is the one reported: it is the cause the user sees, mapped by
-     * [kindOf].
+     * REL5 §3: opens [uri] for import — the resolver open of the uri's own
+     * grant and nothing else. The SAF picker grant and the sender's grant of
+     * «Открыть в PartyPad» / «Поделиться → PartyPad» (ACTION_VIEW / ACTION_SEND
+     * with FLAG_GRANT_READ_URI_PERMISSION) both arrive on the uri, so
+     * [contentResolver.openInputStream] is the only open the import needs;
+     * the MANAGE-era fallback tiers (direct path, external-storage provider,
+     * MediaStore rows) are gone with the permission — REL4 §1.4–§1.7 proved
+     * they open no file on the owner's phones without it. The FIRST failure
+     * is the one reported: it is the cause the user sees, mapped by [kindOf].
      */
     private fun openImportStream(uri: Uri): InputStream {
         // REL4 §1: the picked uri and its authority in logcat — the diagnosis
@@ -294,103 +288,21 @@ class PpadBackup(
                 throw PpadException(kindOf(t), t)
             }
         }
-        var first: Throwable? = null
-        fun remember(t: Throwable) {
-            if (first == null) first = t
-        }
         try {
             val stream = context.contentResolver.openInputStream(uri)
             if (stream != null) {
-                // REL4 §1.5: the resolver open of the picker's own uri — the
-                // verbatim result of the first chain step, success included.
+                // REL4 §1.5: the resolver open of the uri's grant — the
+                // verbatim result of the chain step, success included.
                 Log.i(TAG, "importFrom: opened via resolver grant, uri=$uri")
                 return stream
             }
-            remember(PpadException(PpadErrorKind.IO_FAILED))
             Log.e(TAG, "importFrom: openInputStream returned null, uri=$uri")
+            throw PpadException(PpadErrorKind.IO_FAILED)
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
-            remember(t)
             Log.e(TAG, "importFrom: openInputStream failed, uri=$uri", t)
+            throw PpadException(kindOf(t), t)
         }
-        val path = SafUris.rawPathOf(uri)
-        if (path != null && File(path).isFile) {
-            try {
-                val stream = File(path).inputStream()
-                Log.i(TAG, "importFrom: opened via direct path after provider denial, path=$path")
-                return stream
-            } catch (t: Throwable) {
-                if (t is CancellationException) throw t
-                remember(t)
-                Log.e(TAG, "importFrom: direct path open failed, path=$path", t)
-            }
-        }
-        // Scoped storage denies the POSIX open of a file the app neither owns
-        // nor can see in its MediaStore view (EACCES); the external-storage
-        // provider still opens it itself on the primary volume.
-        if (path != null) {
-            val docId = SafUris.storageDocIdOf(path)
-            if (docId != null) {
-                val extUri =
-                    DocumentsContract.buildDocumentUri(SafUris.DOCUMENTS_AUTHORITY, docId)
-                try {
-                    val stream = context.contentResolver.openInputStream(extUri)
-                    if (stream != null) {
-                        Log.i(TAG, "importFrom: opened via external-storage provider after provider denial, uri=$extUri")
-                        return stream
-                    }
-                    remember(PpadException(PpadErrorKind.IO_FAILED))
-                } catch (t: Throwable) {
-                    if (t is CancellationException) throw t
-                    remember(t)
-                    Log.e(TAG, "importFrom: external-storage provider open failed, uri=$extUri", t)
-                }
-            }
-        }
-        if (path != null) {
-            val mediaUri = MediaStoreResolver.resolvePathToFilesUri(context, path)
-            if (mediaUri != null) {
-                try {
-                    val stream = context.contentResolver.openInputStream(mediaUri)
-                    if (stream != null) {
-                        Log.i(TAG, "importFrom: opened via MediaStore row after provider denial, uri=$mediaUri")
-                        return stream
-                    }
-                    remember(PpadException(PpadErrorKind.IO_FAILED))
-                } catch (t: Throwable) {
-                    if (t is CancellationException) throw t
-                    remember(t)
-                    Log.e(TAG, "importFrom: MediaStore row open failed, uri=$mediaUri", t)
-                }
-            }
-        }
-        // REL4 E5(B): the provider's denial names the exact MediaStore row it
-        // failed on («… has no access to content://media/…»). Open that row
-        // directly — the media provider reads the file with its own access,
-        // and the row uri is volume-agnostic (an SD row arrives the same
-        // way). A plain insert cannot adopt a foreign file: R+ dedups by
-        // name and points the new row at a «name (1).ext» sibling that is
-        // never created (E5 run 7 → ENOENT), so the denial message is the
-        // only carrier of the foreign row's id.
-        val denialMsg = first?.message
-        val rowStart = if (denialMsg != null) denialMsg.indexOf("content://media/") else -1
-        if (denialMsg != null && rowStart >= 0) {
-            val rowUri = denialMsg.substring(rowStart).takeWhile { it.isLetterOrDigit() || it in "/._:%-" }
-            try {
-                val stream = context.contentResolver.openInputStream(Uri.parse(rowUri))
-                if (stream != null) {
-                    Log.i(TAG, "importFrom: opened via MediaStore row from denial message, uri=$rowUri")
-                    return stream
-                }
-                remember(PpadException(PpadErrorKind.IO_FAILED))
-            } catch (t: Throwable) {
-                if (t is CancellationException) throw t
-                remember(t)
-                Log.e(TAG, "importFrom: denial-message row open failed, uri=$rowUri", t)
-            }
-        }
-        val failure = first ?: PpadException(PpadErrorKind.IO_FAILED)
-        throw PpadException(kindOf(failure), failure)
     }
 
     /**

@@ -56,11 +56,10 @@
     <string name="settings_backup_error_invalid">Ten plik nie jest kopią zapasową PartyPad</string>
     <string name="settings_backup_error_newer">Plik został utworzony przez nowszą wersję PartyPad</string>
     <string name="settings_backup_error_too_large">Archiwum jest zbyt duże</string>
-    <string name="settings_backup_error_no_access">Brak dostępu do pliku — wybierz go ponownie</string>
+    <string name="settings_backup_error_no_access">Brak dostępu do pliku — utworzył go inna aplikacja. Otwórz go przez «Udostępnij → PartyPad» lub «Otwórz za pomocą → PartyPad».</string>
     <string name="settings_backup_error_not_found">Nie znaleziono pliku — mógł zostać przeniesiony lub usunięty</string>
     <string name="settings_backup_error_no_space">Za mało miejsca na zapis pliku</string>
     <string name="settings_backup_error_io">Nie udało się odczytać lub zapisać plików</string>
-    <string name="settings_backup_grant_access">Przyznać dostęp do wszystkich plików</string>
     <string name="no_track">bez tracku</string>
     <string name="unavailable">niedostępny</string>
     <string name="track_unavailable_toast">Track niedostępny — otwórz edytor</string>

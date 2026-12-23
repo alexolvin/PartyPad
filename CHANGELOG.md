@@ -5,6 +5,39 @@ All notable changes to this project are documented in this file.
 Versions follow the project scheme `<year>.<major>.<minor>.<patch>` (Tesla-style),
 not strict SemVer. The scheme is described in the project's contribution docs.
 
+## [2026.1.12] - 2026-12-23
+
+REL5: the wide file-access right leaves the app again, and a `.ppad`
+opens straight from a file manager — «Открыть в PartyPad» /
+«Поделиться → PartyPad».
+
+### Changed
+
+- `MANAGE_EXTERNAL_STORAGE` is out of the manifest, `StorageAccess.kt`,
+  the «Выдать доступ ко всем файлам» button with its auto-retry, and all
+  11 locales. The REL4 consent it rode on turned out to be an agent
+  paraphrase, not the owner's message (REL5 §0 — new CHECK_BUDGET rule
+  10: an owner decision exists only as his verbatim message, dated and
+  attributed). Gate G3 puts the permission back in the hard ban; the
+  allowlist is 5 permissions; the G3 self-test now fails on
+  MANAGE-in-allowlist.
+- The import open chain is the resolver grant of the uri and nothing
+  else — the MANAGE-era fallback tiers (direct path, external-storage
+  provider, MediaStore rows) are gone with `SafUris.rawPathOf`, which
+  REL4 §1.4–§1.7 proved opens no file on the owner's phones without the
+  wide right.
+- The NO_ACCESS import error now names the cause and the workaround: the
+  file was created by another app — open it via «Поделиться → PartyPad»
+  or «Открыть с помощью → PartyPad». The «выберите его заново» text is
+  gone (REL4: re-picking never helped).
+
+### Added
+
+- `ACTION_VIEW` / `ACTION_SEND` intent-filters for `.ppad` documents
+  (octet-stream and zip mime types, pathPattern on VIEW): a file manager
+  hands PartyPad the uri with its own read grant, and the uri goes into
+  the existing import — the same «Заменить» dialog, the same atomicity.
+
 ## [2026.1.11] - 2026-12-23
 
 Release after 2026.1.10: Play Console rejected that release for the
@@ -22,11 +55,12 @@ Play justification.
   the open by visibility. On the owner's phones the behaviour is
   unchanged: that row open denies there, and the import goes through the
   direct-path step as in 2026.1.10.
-- Gate G3: `MANAGE_EXTERNAL_STORAGE` left the hard ban — the owner's
-  written consent 2026-12-23 «Оставить MANAGE + обоснование Play» is
+- Gate G3: `MANAGE_EXTERNAL_STORAGE` left the hard ban — the consent was
   quoted in the gate, in both allowlists and in the commit; the ban now
   covers `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` and `QUERY_ALL_PACKAGES`
-  only. The G3 self-test grew to 6 cases (all pass).
+  only. The G3 self-test grew to 6 cases (all pass). (REL5 correction:
+  the quoted consent was an agent paraphrase, not the owner's message —
+  see 2026.1.12.)
 
 ### Kept
 

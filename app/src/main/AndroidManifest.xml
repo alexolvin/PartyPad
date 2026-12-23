@@ -12,24 +12,16 @@
          URIs deny the read probes on Samsung. -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
 
-    <!-- REL4 (2026-12-23): all-files access stays — owner's decision
-         «Оставить MANAGE + обоснование Play» (written consent for the G3
-         hard-ban exception, REL4_REPORT §1.9). §1 proved on the owner's One UI
-         phones: the documents provider opens a file only through its
-         MediaStore row and denies a row owned by another package, so without
-         the wide right a foreign `.ppad` never opens — on the owner's second
-         phone every real `.ppad` on the SD card is one (row owner =
-         TotalCommander), while PartyPad's own SAF exports always do. The
-         `.ppad` is a user backup copy restored from any folder including the
-         SD card — the backup-tool allowed case for the right.
-         ScopedStorage lint: Play allows MANAGE_EXTERNAL_STORAGE for file
-         managers and backup restore — reading the owner's .ppad from the SD
-         card is that use case; the toggle is offered on demand.
-         READ_EXTERNAL_STORAGE stays with maxSdk 32. -->
-    <uses-permission
-        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-        tools:ignore="ScopedStorage" />
-
+    <!-- REL5 (2026-12-23): MANAGE_EXTERNAL_STORAGE gone again. The owner gave
+         no written keep-the-right decision (REL5 §0 — the REL4 §1.9 quote was
+         an agent paraphrase), so the G3 hard ban stands; REL5 §2 tests the
+         alternative: the system provider's own all-files appop. A foreign
+         `.ppad` opens through the sender's grant instead — «Открыть в
+         PartyPad» / «Поделиться → PartyPad» (the intent-filter below) hands
+         the uri with FLAG_GRANT_READ_URI_PERMISSION, and the import opens it
+         with contentResolver.openInputStream(uri) only.
+         READ_EXTERNAL_STORAGE stays with maxSdk 32: on API 29–32 it is the
+         only media read, and from 33 up it is not requested at all. -->
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
@@ -71,6 +63,38 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- REL5 §3: «Открыть в PartyPad» — a .ppad opened/sent from a
+                 file manager arrives as ACTION_VIEW / ACTION_SEND and goes
+                 straight into the existing import (same «Заменить» dialog,
+                 same atomicity). Filters per https://developer.android.com/
+                 guide/topics/intents/intent-filters: mimeType + pathPattern
+                 (Android 12+) narrows the .ppad case; the legacy mimeType
+                 fallbacks cover senders that report application/zip or
+                 octet-stream for the whole uri. -->
+            <!-- AppLinkUrlError: a file-type filter has no web scheme/host —
+                 lint's app-links check demands them for any <data> with
+                 pathPattern; the mimeType + pathPattern pair is the .ppad
+                 narrowing the REL5 package asks for, so the check is ignored
+                 at this filter only (the SEND filter below is mimeType-only
+                 and stays clean). -->
+            <intent-filter
+                tools:ignore="AppLinkUrlError">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:mimeType="application/octet-stream"
+                    android:pathPattern=".*\\.ppad" />
+                <data
+                    android:mimeType="application/zip"
+                    android:pathPattern=".*\\.ppad" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
             </intent-filter>
         </activity>
 

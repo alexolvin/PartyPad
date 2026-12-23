@@ -56,11 +56,10 @@
     <string name="settings_backup_error_invalid">Tento soubor není zálohou PartyPad</string>
     <string name="settings_backup_error_newer">Soubor byl vytvořen novější verzí PartyPad</string>
     <string name="settings_backup_error_too_large">Archiv je příliš velký</string>
-    <string name="settings_backup_error_no_access">Soubor není dostupný — vyberte jej znovu</string>
+    <string name="settings_backup_error_no_access">Soubor není dostupný — vytvořil jej jiná aplikace. Otevřete jej přes «Sdílet → PartyPad» nebo «Otevřít pomocí → PartyPad».</string>
     <string name="settings_backup_error_not_found">Soubor nebyl nalezen — mohl být přesunut nebo smazán</string>
     <string name="settings_backup_error_no_space">Na zápis souboru není dostatek místa</string>
     <string name="settings_backup_error_io">Nepodařilo se číst nebo zapisovat soubory</string>
-    <string name="settings_backup_grant_access">Udělit přístup ke všem souborům</string>
     <string name="no_track">bez skladby</string>
     <string name="unavailable">nedostupný</string>
     <string name="track_unavailable_toast">Skladba nedostupná — otevřete editor</string>
